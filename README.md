@@ -2,6 +2,18 @@
 
 Homey SDK v3 Zigbee app for **Onesti Products AS** smart door locks (**EasyFingerTouch** / **EasyCodeTouch**).
 
+## Why This App vs. the Official Nimly App (`nl.305.easyaccess`)
+
+This app was built specifically to fix real-world Zigbee reliability issues encountered with `EasyFingerTouch` on Homey Pro when using the official closed-source Nimly app (`nl.305.easyaccess`):
+
+| Area | Official Nimly App (`nl.305.easyaccess`) | Onesti Door Lock (`com.snurre66.onesti-lock`) |
+| :--- | :--- | :--- |
+| **Lock Confirmation** | Updates `locked = true` optimistically on command send; if the physical lock fails or ignores `lockDoor`, Homey only discovers it up to 60s later on the next poll. | **Actively reads back `lockState` (`0x0000`)** after locking/unlocking with automatic `1×` retry. Rejects the Flow card with a real error and fires `lock_unresponsive` if unconfirmed. |
+| **App Restarts & Updates** | Re-initializes Zigbee bindings/reporting on restarts/updates, which can leave the sleepy Onesti Zigbee module wedged until a physical battery pull. | **Safe `onNodeInit`:** Runs `configureAttributeReporting` only on initial pairing (`isFirstInit()`), keeping the sleepy `EndDevice` stable across app restarts. |
+| **Auto-Relock + Lock/Unlock Timing** | Back-to-back `auto_relock` and `lock`/`unlock` calls frequently collide on the sleepy module, causing `auto_relock = false` to be dropped and the door to re-lock 7s later. | **Built-in FIFO `CommandQueue`** with configurable spacing (default `6s`) so Zigbee writes never collide, plus **atomic Day Mode & Night Lock** Flow actions that verify past the 7s timer. |
+| **Capabilities & Visibility** | `auto_relock` is hidden inside device settings; no `alarm_battery` capability; no human-readable last-action tile. | First-class **`auto_relock`** toggle capability, **`alarm_battery`** (configurable threshold), **`last_lock_action`** tile (decoded from Onesti `0x0100`), and accurate `0–100` battery scaling. |
+| **Source Code & Control** | Closed-source proprietary app; automatic store updates can change behavior unexpectedly. | **100% open-source (MIT)** with automated unit tests (`node --test`), full control over updates, and transparent ZCL handling. |
+
 ## Key Reliability Features
 - **Safe `onNodeInit`:** Runs `configureAttributeReporting` only on initial pairing (`isFirstInit()`), avoiding aggressive re-binding on app restarts/updates that can hang sleepy Onesti Zigbee modules.
 - **Serialized `CommandQueue`:** FIFO mutex queue with configurable inter-command spacing (`command_spacing_seconds`, default `6s`) between `auto_relock` writes and `lock`/`unlock` commands.
