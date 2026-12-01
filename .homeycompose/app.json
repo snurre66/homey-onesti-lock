@@ -1,0 +1,27 @@
+{
+  "id": "com.snurre66.onesti-lock",
+  "version": "1.0.0",
+  "compatibility": ">=5.0.0",
+  "sdk": 3,
+  "platforms": ["local"],
+  "name": {
+    "en": "Onesti Door Lock",
+    "no": "Onesti Dørlås"
+  },
+  "description": {
+    "en": "Reliable Zigbee control for Onesti / EasyAccess EasyFingerTouch and EasyCodeTouch smart door locks with verified locking and command queuing.",
+    "no": "Pålitelig Zigbee-styring for Onesti / EasyAccess EasyFingerTouch og EasyCodeTouch smarte dørlåser med verifisert låsing og kommandokø."
+  },
+  "category": ["security"],
+  "brandColor": "#1E3A5F",
+  "author": {
+    "name": "snurre66",
+    "email": "48808867+snurre66@users.noreply.github.com"
+  },
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  }
+}

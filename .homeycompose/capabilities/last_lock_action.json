@@ -1,0 +1,15 @@
+{
+  "type": "string",
+  "title": {
+    "en": "Last action",
+    "no": "Siste hendelse"
+  },
+  "desc": {
+    "en": "Most recent lock or unlock event source and user slot",
+    "no": "Siste låse- eller opplåsingshendelse med kilde og bruker-ID"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/capabilities/last_lock_action.svg"
+}

@@ -1,0 +1,449 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.snurre66.onesti-lock",
+  "version": "1.0.0",
+  "compatibility": ">=5.0.0",
+  "sdk": 3,
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "Onesti Door Lock",
+    "no": "Onesti Dørlås"
+  },
+  "description": {
+    "en": "Reliable Zigbee control for Onesti / EasyAccess EasyFingerTouch and EasyCodeTouch smart door locks with verified locking and command queuing.",
+    "no": "Pålitelig Zigbee-styring for Onesti / EasyAccess EasyFingerTouch og EasyCodeTouch smarte dørlåser med verifisert låsing og kommandokø."
+  },
+  "category": [
+    "security"
+  ],
+  "brandColor": "#1E3A5F",
+  "author": {
+    "name": "snurre66",
+    "email": "48808867+snurre66@users.noreply.github.com"
+  },
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "lock_event",
+        "title": {
+          "en": "Door lock event",
+          "no": "Dørlåshendelse"
+        },
+        "hint": {
+          "en": "Triggers when the lock is operated via keypad, fingerprint, RFID, manual, key, or Zigbee.",
+          "no": "Utløses når dørlåsen brukes via kodepanel, fingeravtrykk, RFID, manuelt, nøkkel eller Zigbee."
+        },
+        "tokens": [
+          {
+            "name": "source",
+            "type": "string",
+            "title": {
+              "en": "Source",
+              "no": "Kilde"
+            },
+            "example": {
+              "en": "fingerprint",
+              "no": "fingerprint"
+            }
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "title": {
+              "en": "User ID",
+              "no": "Bruker-ID"
+            },
+            "example": {
+              "en": "1",
+              "no": "1"
+            }
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "title": {
+              "en": "Action",
+              "no": "Hendelse"
+            },
+            "example": {
+              "en": "unlock",
+              "no": "unlock"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=easycodetouch"
+          }
+        ]
+      },
+      {
+        "id": "lock_unresponsive",
+        "title": {
+          "en": "Lock did not respond or failed verification",
+          "no": "Låsen svarte ikke eller feilet verifisering"
+        },
+        "hint": {
+          "en": "Triggers when a lock/unlock command fails Zigbee communication or readback verification even after retry (possible mechanical jam or Zigbee module hang).",
+          "no": "Utløses når en lås/lås opp-kommando feiler Zigbee-kommunikasjon eller tilbakelesing selv etter nytt forsøk (mulig klem eller Zigbee-heng)."
+        },
+        "tokens": [
+          {
+            "name": "operation",
+            "type": "string",
+            "title": {
+              "en": "Operation",
+              "no": "Operasjon"
+            },
+            "example": {
+              "en": "lock_with_auto_relock",
+              "no": "lock_with_auto_relock"
+            }
+          },
+          {
+            "name": "error",
+            "type": "string",
+            "title": {
+              "en": "Error details",
+              "no": "Feildetaljer"
+            },
+            "example": {
+              "en": "Lock remained unlocked after retry",
+              "no": "Låsen forble ulåst etter nytt forsøk"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=easycodetouch"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "auto_relock_is_enabled",
+        "title": {
+          "en": "Auto-relock is !{{enabled|disabled}}",
+          "no": "Autolås er !{{aktivert|deaktivert}}"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=easycodetouch"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_auto_relock",
+        "title": {
+          "en": "Set auto-relock",
+          "no": "Sett autolås"
+        },
+        "titleFormatted": {
+          "en": "Set auto-relock to [[enabled]]",
+          "no": "Sett autolås til [[enabled]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=easycodetouch"
+          },
+          {
+            "type": "checkbox",
+            "name": "enabled",
+            "title": {
+              "en": "Enabled",
+              "no": "Aktivert"
+            }
+          }
+        ]
+      },
+      {
+        "id": "lock_with_auto_relock",
+        "title": {
+          "en": "Lock and enable auto-relock (verified)",
+          "no": "Lås og aktiver autolås (verifisert)"
+        },
+        "hint": {
+          "en": "Enables auto-relock, waits for the Zigbee module to commit, sends lock, and reads back actual lockState with automatic retry.",
+          "no": "Aktiverer autolås, venter til Zigbee-modulen har lagret, sender lås og leser tilbake faktisk låsestatus med automatisk nytt forsøk."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=easycodetouch"
+          }
+        ]
+      },
+      {
+        "id": "unlock_day_mode",
+        "title": {
+          "en": "Unlock and disable auto-relock (day mode)",
+          "no": "Lås opp og deaktiver autolås (dagmodus)"
+        },
+        "hint": {
+          "en": "Disables auto-relock first, waits for the Zigbee module to commit, unlocks if locked, and verifies past the 7s hardware timer that the door stays open.",
+          "no": "Deaktiverer autolås først, venter til Zigbee-modulen har lagret, låser opp ved behov og verifiserer etter 7s-timeren at døren forblir åpen."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=easycodetouch"
+          }
+        ]
+      }
+    ]
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "EasyFingerTouch / EasyCodeTouch",
+        "no": "EasyFingerTouch / EasyCodeTouch"
+      },
+      "class": "lock",
+      "capabilities": [
+        "locked",
+        "auto_relock",
+        "measure_battery",
+        "alarm_battery",
+        "last_lock_action"
+      ],
+      "capabilitiesOptions": {
+        "locked": {
+          "title": {
+            "en": "Locked",
+            "no": "Låst"
+          }
+        }
+      },
+      "energy": {
+        "batteries": [
+          "AA",
+          "AA",
+          "AA"
+        ]
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "zigbee"
+      ],
+      "images": {
+        "small": "/drivers/easycodetouch/assets/images/small.png",
+        "large": "/drivers/easycodetouch/assets/images/large.png",
+        "xlarge": "/drivers/easycodetouch/assets/images/xlarge.png"
+      },
+      "zigbee": {
+        "manufacturerName": [
+          "Onesti Products AS"
+        ],
+        "productId": [
+          "EasyFingerTouch",
+          "EasyCodeTouch",
+          "easyCodeTouch_v1"
+        ],
+        "endpoints": {
+          "11": {
+            "clusters": [
+              0,
+              1,
+              3,
+              10,
+              257
+            ],
+            "bindings": [
+              1,
+              257
+            ]
+          }
+        },
+        "learnmode": {
+          "instruction": {
+            "en": "Press and hold the pairing button on the EasyAccess/Onesti Zigbee module for 12–18 seconds until the yellow LED blinks rapidly, then briefly remove and reinsert one battery to start pairing.",
+            "no": "Hold inne paringsknappen på EasyAccess/Onesti Zigbee-modulen i 12–18 sekunder til det gule lyset blinker raskt, og ta deretter ut og sett inn igjen ett batteri for å starte paring."
+          }
+        }
+      },
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Lock Settings",
+            "no": "Låsinnstillinger"
+          },
+          "children": [
+            {
+              "id": "sound_volume",
+              "type": "dropdown",
+              "label": {
+                "en": "Sound volume",
+                "no": "Volum"
+              },
+              "value": "normal",
+              "values": [
+                {
+                  "id": "off",
+                  "label": {
+                    "en": "Off",
+                    "no": "Av"
+                  }
+                },
+                {
+                  "id": "low",
+                  "label": {
+                    "en": "Low",
+                    "no": "Lav"
+                  }
+                },
+                {
+                  "id": "normal",
+                  "label": {
+                    "en": "Normal",
+                    "no": "Normal"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "battery_alarm_threshold",
+              "type": "number",
+              "label": {
+                "en": "Low battery alarm threshold (%)",
+                "no": "Batterialarm-terskel (%)"
+              },
+              "hint": {
+                "en": "Trigger the battery alarm when battery drops to or below this percentage.",
+                "no": "Utløs batterialarm når batterinivået faller til eller under denne prosenten."
+              },
+              "value": 20,
+              "min": 5,
+              "max": 50
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Zigbee Reliability & Timing",
+            "no": "Zigbee-pålitelighet og timing"
+          },
+          "children": [
+            {
+              "id": "command_spacing_seconds",
+              "type": "number",
+              "label": {
+                "en": "Command spacing (seconds)",
+                "no": "Pause mellom kommandoer (sekunder)"
+              },
+              "hint": {
+                "en": "Wait time between auto-relock changes and lock/unlock commands so the sleepy Zigbee module commits the setting cleanly.",
+                "no": "Ventetid mellom endring av autolås og lås/lås opp-kommando slik at den sovende Zigbee-modulen rekker å lagre innstillingen."
+              },
+              "value": 6,
+              "min": 1,
+              "max": 15
+            },
+            {
+              "id": "verify_delay_seconds",
+              "type": "number",
+              "label": {
+                "en": "Verification delay (seconds)",
+                "no": "Verifiseringsforsinkelse (sekunder)"
+              },
+              "hint": {
+                "en": "Seconds to wait after sending lock/unlock before reading back actual lockState from the lock.",
+                "no": "Antall sekunder før faktisk låsestatus leses tilbake fra låsen etter lås/lås opp."
+              },
+              "value": 4,
+              "min": 2,
+              "max": 15
+            },
+            {
+              "id": "day_mode_check_seconds",
+              "type": "number",
+              "label": {
+                "en": "Day mode anti-relock check (seconds)",
+                "no": "Dagmodus anti-autolås sjekk (sekunder)"
+              },
+              "hint": {
+                "en": "Seconds to wait after day-mode unlock (must exceed the lock's 7s hardware auto-relock timer) before confirming the door stayed open.",
+                "no": "Antall sekunder etter dagmodus-opplåsing (må være over låsens 7s autolås-timer) før det verifiseres at døren forble åpen."
+              },
+              "value": 10,
+              "min": 8,
+              "max": 25
+            },
+            {
+              "id": "fallback_poll_minutes",
+              "type": "number",
+              "label": {
+                "en": "Optional fallback state poll (minutes, 0 = off)",
+                "no": "Valgfri bakgrunnssjekk av status (minutter, 0 = av)"
+              },
+              "hint": {
+                "en": "Keep at 0 for best battery life and Zigbee stability. Set > 0 only if passive Zigbee reporting stops.",
+                "no": "Hold på 0 for best batterilevetid og Zigbee-stabilitet. Sett > 0 kun hvis passiv rapportering faller ut."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 1440
+            }
+          ]
+        }
+      ],
+      "id": "easycodetouch"
+    }
+  ],
+  "capabilities": {
+    "auto_relock": {
+      "type": "boolean",
+      "title": {
+        "en": "Auto-relock",
+        "no": "Autolås"
+      },
+      "desc": {
+        "en": "Automatically relock the door shortly after unlocking (~7 seconds)",
+        "no": "Låser døren automatisk igjen kort tid etter opplåsing (~7 sekunder)"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "toggle",
+      "icon": "/assets/capabilities/auto_relock.svg"
+    },
+    "last_lock_action": {
+      "type": "string",
+      "title": {
+        "en": "Last action",
+        "no": "Siste hendelse"
+      },
+      "desc": {
+        "en": "Most recent lock or unlock event source and user slot",
+        "no": "Siste låse- eller opplåsingshendelse med kilde og bruker-ID"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/capabilities/last_lock_action.svg"
+    }
+  }
+}

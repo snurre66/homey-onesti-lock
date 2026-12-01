@@ -1,0 +1,15 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Auto-relock",
+    "no": "Autolås"
+  },
+  "desc": {
+    "en": "Automatically relock the door shortly after unlocking (~7 seconds)",
+    "no": "Låser døren automatisk igjen kort tid etter opplåsing (~7 sekunder)"
+  },
+  "getable": true,
+  "setable": true,
+  "uiComponent": "toggle",
+  "icon": "/assets/capabilities/auto_relock.svg"
+}

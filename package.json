@@ -1,0 +1,29 @@
+{
+  "name": "com.snurre66.onesti-lock",
+  "version": "1.0.0",
+  "description": "Homey SDK v3 Zigbee app for Onesti Products AS / EasyAccess EasyFingerTouch & EasyCodeTouch door locks",
+  "main": "app.js",
+  "author": "snurre66 <48808867+snurre66@users.noreply.github.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "eslint . --ext .js",
+    "lint:fix": "eslint . --ext .js --fix",
+    "format": "prettier --write \"**/*.{js,json,md}\"",
+    "build": "homey app build",
+    "validate": "homey app validate --level publish"
+  },
+  "dependencies": {
+    "homey-zigbeedriver": "^2.3.0",
+    "zigbee-clusters": "^3.9.2"
+  },
+  "devDependencies": {
+    "@types/homey": "npm:homey-apps-sdk-v3-types@^0.3.12",
+    "eslint": "^7.32.0",
+    "eslint-config-athom": "^3.1.5",
+    "prettier": "^3.8.2"
+  }
+}

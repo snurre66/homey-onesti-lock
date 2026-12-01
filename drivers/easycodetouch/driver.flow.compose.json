@@ -1,0 +1,144 @@
+{
+  "triggers": [
+    {
+      "id": "lock_event",
+      "title": {
+        "en": "Door lock event",
+        "no": "Dørlåshendelse"
+      },
+      "hint": {
+        "en": "Triggers when the lock is operated via keypad, fingerprint, RFID, manual, key, or Zigbee.",
+        "no": "Utløses når dørlåsen brukes via kodepanel, fingeravtrykk, RFID, manuelt, nøkkel eller Zigbee."
+      },
+      "tokens": [
+        {
+          "name": "source",
+          "type": "string",
+          "title": {
+            "en": "Source",
+            "no": "Kilde"
+          },
+          "example": {
+            "en": "fingerprint",
+            "no": "fingerprint"
+          }
+        },
+        {
+          "name": "userId",
+          "type": "string",
+          "title": {
+            "en": "User ID",
+            "no": "Bruker-ID"
+          },
+          "example": {
+            "en": "1",
+            "no": "1"
+          }
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "title": {
+            "en": "Action",
+            "no": "Hendelse"
+          },
+          "example": {
+            "en": "unlock",
+            "no": "unlock"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lock_unresponsive",
+      "title": {
+        "en": "Lock did not respond or failed verification",
+        "no": "Låsen svarte ikke eller feilet verifisering"
+      },
+      "hint": {
+        "en": "Triggers when a lock/unlock command fails Zigbee communication or readback verification even after retry (possible mechanical jam or Zigbee module hang).",
+        "no": "Utløses når en lås/lås opp-kommando feiler Zigbee-kommunikasjon eller tilbakelesing selv etter nytt forsøk (mulig klem eller Zigbee-heng)."
+      },
+      "tokens": [
+        {
+          "name": "operation",
+          "type": "string",
+          "title": {
+            "en": "Operation",
+            "no": "Operasjon"
+          },
+          "example": {
+            "en": "lock_with_auto_relock",
+            "no": "lock_with_auto_relock"
+          }
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "title": {
+            "en": "Error details",
+            "no": "Feildetaljer"
+          },
+          "example": {
+            "en": "Lock remained unlocked after retry",
+            "no": "Låsen forble ulåst etter nytt forsøk"
+          }
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "auto_relock_is_enabled",
+      "title": {
+        "en": "Auto-relock is !{{enabled|disabled}}",
+        "no": "Autolås er !{{aktivert|deaktivert}}"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "set_auto_relock",
+      "title": {
+        "en": "Set auto-relock",
+        "no": "Sett autolås"
+      },
+      "titleFormatted": {
+        "en": "Set auto-relock to [[enabled]]",
+        "no": "Sett autolås til [[enabled]]"
+      },
+      "args": [
+        {
+          "type": "checkbox",
+          "name": "enabled",
+          "title": {
+            "en": "Enabled",
+            "no": "Aktivert"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lock_with_auto_relock",
+      "title": {
+        "en": "Lock and enable auto-relock (verified)",
+        "no": "Lås og aktiver autolås (verifisert)"
+      },
+      "hint": {
+        "en": "Enables auto-relock, waits for the Zigbee module to commit, sends lock, and reads back actual lockState with automatic retry.",
+        "no": "Aktiverer autolås, venter til Zigbee-modulen har lagret, sender lås og leser tilbake faktisk låsestatus med automatisk nytt forsøk."
+      }
+    },
+    {
+      "id": "unlock_day_mode",
+      "title": {
+        "en": "Unlock and disable auto-relock (day mode)",
+        "no": "Lås opp og deaktiver autolås (dagmodus)"
+      },
+      "hint": {
+        "en": "Disables auto-relock first, waits for the Zigbee module to commit, unlocks if locked, and verifies past the 7s hardware timer that the door stays open.",
+        "no": "Deaktiverer autolås først, venter til Zigbee-modulen har lagret, låser opp ved behov og verifiserer etter 7s-timeren at døren forblir åpen."
+      }
+    }
+  ]
+}

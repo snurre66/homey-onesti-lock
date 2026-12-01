@@ -1,0 +1,11 @@
+{
+  "extends": "athom",
+  "env": {
+    "node": true,
+    "es2021": true
+  },
+  "parserOptions": {
+    "ecmaVersion": 2021
+  },
+  "ignorePatterns": ["app.json", ".homeybuild/", "node_modules/", "scripts/", "tests/"]
+}

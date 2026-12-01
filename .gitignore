@@ -1,0 +1,5 @@
+node_modules/
+.homeybuild/
+backups/
+*.log
+.DS_Store
