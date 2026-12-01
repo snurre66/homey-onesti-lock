@@ -429,3 +429,34 @@ test('expired temporary PIN is automatically deleted and triggers pin_expired (o
 
   await ctx.dev.onUninit();
 });
+
+test('auto-discovers active lock slots on use, supports local-only naming, and local-only removal', async () => {
+  const ctx = createMockedDevice({ isFirstInit: false });
+  await ctx.dev.onNodeInit({ zclNode: ctx.zclNode });
+
+  // Simulate fingerprint unlock by pre-existing slot #2 (never added in Homey yet)
+  ctx.doorLock.emit('attr.lastAction', 0x03020002);
+  await new Promise((r) => setTimeout(r, 15));
+
+  const discovered = ctx.dev.getPinSlots();
+  assert.equal(discovered.length, 1);
+  assert.equal(discovered[0].slotId, 2);
+  assert.equal(discovered[0].discovered, true);
+  assert.equal(discovered[0].hasPin, false);
+  assert.equal(discovered[0].discoveredSource, 'fingerprint');
+  assert.ok(discovered[0].lastUsedAt);
+
+  // Rename slot #2 locally without sending any Zigbee command
+  const callsBefore = ctx.calls.length;
+  await ctx.dev.saveSlotLabel({ slotId: 2, name: 'Marta' });
+  assert.equal(ctx.calls.length, callsBefore);
+  assert.equal(ctx.dev.getPinSlots()[0].name, 'Marta');
+  assert.equal(ctx.dev.getPinSlots()[0].discovered, false);
+
+  // Remove locally without touching physical lock
+  await ctx.dev.deletePin({ slotId: 2, localOnly: true });
+  assert.equal(ctx.calls.length, callsBefore);
+  assert.equal(ctx.dev.getPinSlots().length, 0);
+
+  await ctx.dev.onUninit();
+});

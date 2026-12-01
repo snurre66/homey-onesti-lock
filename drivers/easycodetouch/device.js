@@ -313,6 +313,11 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     this._lastEventFingerprint = fp;
     this._lastEventTime = now;
 
+    // Auto-discover active slots reported by the lock (1..50) and record lastUsedAt
+    await this._trackDiscoveredUser(evt).catch((err) => {
+      this.error('Auto-discover user slot error:', err.message || err);
+    });
+
     const userName = PinManager.resolveUserName(this._pinSlots, evt.userId);
     const isNorwegian = this._isNorwegian();
     const summary = OnestiEventParser.formatActionSummary(evt, isNorwegian, userName);
@@ -328,6 +333,38 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
       userName,
       reason: evt.reason,
     });
+  }
+
+  async _trackDiscoveredUser(evt) {
+    const slotNum = Number(evt?.userId);
+    if (!Number.isInteger(slotNum) || slotNum < 1 || slotNum > 50) return;
+
+    const key = String(slotNum);
+    const nowIso = new Date().toISOString();
+    const existing = this._pinSlots[key];
+
+    if (existing) {
+      this._pinSlots[key] = { ...existing, lastUsedAt: nowIso };
+      await this._savePinSlotsToStore();
+      return;
+    }
+
+    const isNo = this._isNorwegian();
+    const defaultName = isNo ? `Oppdaget #${slotNum}` : `Discovered #${slotNum}`;
+    this._pinSlots[key] = {
+      slotId: slotNum,
+      name: defaultName,
+      pin: '',
+      discovered: true,
+      discoveredSource: evt.source || 'unknown',
+      updatedAt: nowIso,
+      lastUsedAt: nowIso,
+      expiresAt: null,
+      pendingDeletion: false,
+      deleteFailCount: 0,
+    };
+    await this._savePinSlotsToStore();
+    this.log(`Auto-discovered active lock user slot #${slotNum} via ${evt.source}`);
   }
 
   _isNorwegian() {
@@ -460,7 +497,10 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
         slotId: validSlot,
         name: cleanName,
         pin: validPin,
+        discovered: false,
+        discoveredSource: this._pinSlots[String(validSlot)]?.discoveredSource || null,
         updatedAt: new Date().toISOString(),
+        lastUsedAt: this._pinSlots[String(validSlot)]?.lastUsedAt || null,
         expiresAt: normalizedExpiry,
         pendingDeletion: false,
         deleteFailCount: 0,
@@ -473,11 +513,49 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
   }
 
   /**
-   * Delete a PIN code from the physical lock via Zigbee DoorLock clearPINCode.
+   * Save or rename a slot label locally in Homey without sending any Zigbee command.
+   * Safe for any slot 1..50 (including existing keypad/fingerprint/master codes).
    *
-   * @param {{ slotId: number|string, allowAdminSlots?: boolean }} params
+   * @param {{ slotId: number|string, name: string }} params
    */
-  async deletePin({ slotId, allowAdminSlots = false }) {
+  async saveSlotLabel({ slotId, name }) {
+    const validSlot = PinManager.validateSlotId(slotId, { allowAdminSlots: true });
+    const cleanName = PinManager.normalizeName(name, validSlot);
+    const key = String(validSlot);
+    const existing = this._pinSlots[key] || {};
+
+    this._pinSlots[key] = {
+      slotId: validSlot,
+      name: cleanName,
+      pin: existing.pin || '',
+      discovered: false,
+      discoveredSource: existing.discoveredSource || null,
+      updatedAt: new Date().toISOString(),
+      lastUsedAt: existing.lastUsedAt || null,
+      expiresAt: existing.expiresAt || null,
+      pendingDeletion: Boolean(existing.pendingDeletion),
+      deleteFailCount: existing.deleteFailCount || 0,
+    };
+    await this._savePinSlotsToStore();
+    this.log(`Saved local label for slot #${validSlot} (${cleanName})`);
+    return PinManager.listSlots({ [key]: this._pinSlots[key] })[0];
+  }
+
+  /**
+   * Delete a PIN code from the physical lock via Zigbee DoorLock clearPINCode,
+   * or remove only the local label entry when `localOnly: true`.
+   *
+   * @param {{ slotId: number|string, allowAdminSlots?: boolean, localOnly?: boolean }} params
+   */
+  async deletePin({ slotId, allowAdminSlots = false, localOnly = false }) {
+    if (localOnly) {
+      const validSlot = PinManager.validateSlotId(slotId, { allowAdminSlots: true });
+      delete this._pinSlots[String(validSlot)];
+      await this._savePinSlotsToStore();
+      this.log(`Removed local label entry for slot #${validSlot} (lock unchanged)`);
+      return { slotId: validSlot, deleted: true, localOnly: true };
+    }
+
     const validSlot = PinManager.validateSlotId(slotId, { allowAdminSlots });
 
     return this._queue.enqueue(async () => {
@@ -498,37 +576,7 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
       await this._savePinSlotsToStore();
 
       this.log(`PIN deleted from slot #${validSlot}`);
-      return { slotId: validSlot, deleted: true };
-    });
-  }
-
-  /**
-   * Query the physical lock for whether a slot is currently occupied (getPINCode).
-   *
-   * @param {{ slotId: number|string }} params
-   */
-  async readPinStatus({ slotId }) {
-    const validSlot = PinManager.validateSlotId(slotId, { allowAdminSlots: true });
-
-    return this._queue.enqueue(async () => {
-      if (!this._doorLockCluster) {
-        throw new Error('DoorLock cluster is not available');
-      }
-
-      const res = await this._doorLockCluster.getPINCode({ userId: validSlot });
-      const userStatus = res?.userStatus ?? 'unknown';
-      const userType = res?.userType ?? 'unknown';
-      const occupied = userStatus === 'occupiedEnabled' || userStatus === 'occupiedDisabled' || userStatus === 1 || userStatus === 3;
-      const pinLen = Buffer.isBuffer(res?.pinCode) ? res.pinCode.length : 0;
-
-      this.log(`Read slot #${validSlot} status from lock: status=${userStatus}, occupied=${occupied}`);
-      return {
-        slotId: validSlot,
-        userStatus: String(userStatus),
-        userType: String(userType),
-        occupied,
-        pinLength: pinLen,
-      };
+      return { slotId: validSlot, deleted: true, localOnly: false };
     });
   }
 

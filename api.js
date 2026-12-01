@@ -70,22 +70,32 @@ module.exports = {
     };
   },
 
-  async deletePin({ homey, params, query }) {
+  async saveSlotLabel({ homey, params, body }) {
     const device = getLockDevice(homey, params.deviceId);
-    const allowAdminSlots = query?.allowAdminSlots === 'true' || query?.allowAdminSlots === true;
-    await device.deletePin({
+    const saved = await device.saveSlotLabel({
       slotId: params.slotId,
-      allowAdminSlots,
+      name: body?.name || '',
     });
     return {
-      deletedSlotId: Number(params.slotId),
+      saved,
       pins: device.getPinSlots(),
     };
   },
 
-  async readPinStatus({ homey, params }) {
+  async deletePin({ homey, params, query }) {
     const device = getLockDevice(homey, params.deviceId);
-    return device.readPinStatus({ slotId: params.slotId });
+    const allowAdminSlots = query?.allowAdminSlots === 'true' || query?.allowAdminSlots === true;
+    const localOnly = query?.localOnly === 'true' || query?.localOnly === true;
+    await device.deletePin({
+      slotId: params.slotId,
+      allowAdminSlots,
+      localOnly,
+    });
+    return {
+      deletedSlotId: Number(params.slotId),
+      localOnly,
+      pins: device.getPinSlots(),
+    };
   },
 
   async generatePin({ homey, query }) {

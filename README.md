@@ -23,9 +23,10 @@ This app was built specifically to fix real-world Zigbee reliability issues enco
 - **Atomic Flow Actions:**
   - *Lock and enable auto-relock (verified)*
   - *Unlock and disable auto-relock (day mode)*
-- **PIN Code Management (App Settings UI + Flow Cards):**
-  - Interactive PIN manager in **Settings → Apps → Onesti Door Lock → Configure App** (`settings/index.html`): view/add/edit/delete user slots, masked PINs with *"Show"* toggle, 1-click random PIN generator, live physical slot inspection (`getPINCode`), and friendly user names shown in `Last action` and `lock_event` (`userName` token).
-  - **Master/Admin slot protection:** Slots `1–2` are protected by default (user slots `3–50` in Flow cards, explicit opt-in checkbox required in UI for `1–2`).
+- **PIN Code & User Management (App Settings UI + Flow Cards):**
+  - Interactive PIN manager in **Settings → Apps → Onesti Door Lock → Configure App** (`settings/index.html`): view/add/edit/delete user slots, masked PINs with *"Show"* toggle, 1-click random PIN generator, local-only user naming for pre-existing keypad/fingerprint slots (1–50), and friendly user names shown in `Last action` and `lock_event` (`userName` token).
+  - **Auto-discovery of active slots:** Because EasyFingerTouch firmware does not allow reading existing PINs over Zigbee (`getPINCode`), active slots are automatically discovered and added to the list as they are used on the door.
+  - **Master/Admin slot protection:** Slots `1–2` are protected by default for Zigbee writes/deletes (user slots `3–50` in Flow cards, explicit opt-in checkbox required in UI for `1–2`).
   - **Temporary guest PINs:** Optional expiry time (hours or date/time) with reboot-safe automatic `clearPINCode` deletion and `pin_expired` trigger.
 
 ## Development Commands

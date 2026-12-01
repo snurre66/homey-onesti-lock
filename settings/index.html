@@ -19,6 +19,7 @@
       --ok-bg: #e7f6ed;
       --warn: #9a5b00;
       --warn-bg: #fff6e5;
+      --info-bg: #eef4fb;
     }
     * { box-sizing: border-box; }
     body {
@@ -54,6 +55,7 @@
     .badge.ok { background: var(--ok-bg); color: var(--ok); }
     .badge.warn { background: var(--warn-bg); color: var(--warn); }
     .badge.danger { background: var(--danger-bg); color: var(--danger); }
+    .badge.info { background: var(--info-bg); color: var(--brand); }
     label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
     input[type="text"], input[type="number"], input[type="datetime-local"], select {
       width: 100%;
@@ -70,6 +72,8 @@
     .col-sm { flex: 0 0 110px; }
     .pin-input-row { display: flex; gap: 8px; }
     .pin-input-row input { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 2px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-row .btn { flex: 1; min-width: 150px; }
     .btn {
       display: inline-flex;
       align-items: center;
@@ -108,6 +112,13 @@
     .alert.ok { background: var(--ok-bg); color: var(--ok); }
     .alert.danger { background: var(--danger-bg); color: var(--danger); }
     .alert.warn { background: var(--warn-bg); color: var(--warn); }
+    .info-box {
+      padding: 11px 13px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: var(--info-bg);
+      color: var(--brand);
+    }
     .slot-list { display: flex; flex-direction: column; gap: 8px; }
     .slot-item {
       border: 1px solid var(--border);
@@ -121,8 +132,8 @@
       background: #fafbfd;
     }
     .slot-info { flex: 1; min-width: 170px; }
-    .slot-title { font-weight: 600; font-size: 14px; }
-    .slot-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .slot-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .slot-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
     .pin-mask { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; letter-spacing: 1px; }
     .slot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
@@ -131,8 +142,8 @@
 </head>
 <body>
   <div class="card">
-    <h1 id="t-title">PIN-administrasjon</h1>
-    <p class="subtitle" id="t-subtitle">Administrer bruker- og gjestekoder direkte over Zigbee.</p>
+    <h1 id="t-title">PIN- og brukeradministrasjon</h1>
+    <p class="subtitle" id="t-subtitle">Administrer bruker- og gjestekoder over Zigbee, eller navngi eksisterende plasser.</p>
     <div id="lock-selector-wrap">
       <label for="lock-select" id="t-lock-label">Dørlås</label>
       <select id="lock-select"></select>
@@ -143,12 +154,12 @@
   <div id="toast" class="alert"></div>
 
   <div class="card">
-    <h2 id="t-slots-heading">Registrerte PIN-plasser</h2>
+    <h2 id="t-slots-heading">Registrerte og oppdagede brukerplasser</h2>
     <div id="slot-list" class="slot-list"></div>
   </div>
 
   <div class="card">
-    <h2 id="t-form-heading">Legg til eller endre PIN</h2>
+    <h2 id="t-form-heading">Legg til PIN eller registrer brukernavn</h2>
     <div class="row">
       <div class="col-sm">
         <label for="slot-id" id="t-slot-label">Plass (3–50)</label>
@@ -161,15 +172,15 @@
     </div>
 
     <div style="margin-bottom: 10px;">
-      <label for="pin-code" id="t-pin-label">PIN-kode (4–8 siffer)</label>
+      <label for="pin-code" id="t-pin-label">PIN-kode (4–8 siffer — la stå tom hvis du kun vil lagre navn)</label>
       <div class="pin-input-row">
-        <input id="pin-code" type="text" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="6 siffer" />
+        <input id="pin-code" type="text" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="4–8 siffer" />
         <button id="btn-generate" type="button" class="btn btn-secondary">Generer</button>
       </div>
     </div>
 
     <div style="margin-bottom: 10px;">
-      <label for="expiry-mode" id="t-expiry-label">Gyldighet</label>
+      <label for="expiry-mode" id="t-expiry-label">Gyldighet (gjelder ved lagring av PIN på lås)</label>
       <select id="expiry-mode">
         <option value="none" id="t-exp-none">Fast (ingen utløp)</option>
         <option value="hours" id="t-exp-hours">Midlertidig (antall timer)</option>
@@ -195,21 +206,18 @@
 
     <label class="checkbox-row">
       <input id="allow-admin" type="checkbox" />
-      <span id="t-admin-label">Tillat endring av beskyttede master-/admin-plasser (1–2)</span>
+      <span id="t-admin-label">Tillat å skrive/slette beskyttede master-/admin-plasser (1–2) på låsen</span>
     </label>
     <div id="admin-warn" class="alert warn"></div>
 
-    <button id="btn-save" type="button" class="btn btn-primary" style="width: 100%;">Lagre PIN på lås</button>
+    <div class="btn-row">
+      <button id="btn-save" type="button" class="btn btn-primary">Lagre PIN på lås</button>
+      <button id="btn-save-label" type="button" class="btn btn-secondary">Lagre kun navn i Homey</button>
+    </div>
   </div>
 
   <div class="card">
-    <h2 id="t-check-heading">Sjekk plass på fysisk lås</h2>
-    <p class="subtitle" id="t-check-sub">Leser status (getPINCode) direkte fra låsen over Zigbee.</p>
-    <div class="pin-input-row">
-      <input id="check-slot-id" type="number" min="1" max="50" value="3" style="max-width: 110px;" />
-      <button id="btn-check-slot" type="button" class="btn btn-secondary">Les status</button>
-    </div>
-    <div id="check-result" class="alert" style="margin-top: 10px; margin-bottom: 0;"></div>
+    <div class="info-box" id="t-info-note"></div>
   </div>
 
   <script type="text/javascript">
@@ -224,96 +232,104 @@
 
     var I18N = {
       no: {
-        title: 'PIN-administrasjon',
-        subtitle: 'Administrer bruker- og gjestekoder direkte over Zigbee.',
+        title: 'PIN- og brukeradministrasjon',
+        subtitle: 'Administrer bruker- og gjestekoder over Zigbee, eller navngi eksisterende plasser.',
         lockLabel: 'Dørlås',
         noLocks: 'Ingen Onesti-dørlås paret ennå.',
-        slotsHeading: 'Registrerte PIN-plasser',
-        emptySlots: 'Ingen PIN-plasser er registrert i appen ennå.',
-        formHeading: 'Legg til eller endre PIN',
+        slotsHeading: 'Registrerte og oppdagede brukerplasser',
+        emptySlots: 'Ingen brukerplasser registrert ennå. Plasser oppdages automatisk når noen bruker døren, eller du kan legge til PIN / navn under.',
+        formHeading: 'Legg til PIN eller registrer brukernavn',
         slotLabelUser: 'Plass (3–50)',
         slotLabelAll: 'Plass (1–50)',
         nameLabel: 'Brukernavn',
-        namePlaceholder: 'f.eks. Gjest',
-        pinLabel: 'PIN-kode (4–8 siffer)',
+        namePlaceholder: 'f.eks. Thomas eller Gjest',
+        pinLabel: 'PIN-kode (4–8 siffer — la stå tom hvis du kun vil lagre navn)',
         pinPlaceholder: '4–8 siffer',
         generate: 'Generer',
-        expiryLabel: 'Gyldighet',
+        expiryLabel: 'Gyldighet (gjelder ved lagring av PIN på lås)',
         expNone: 'Fast (ingen utløp)',
         expHours: 'Midlertidig (antall timer)',
         expDate: 'Midlertidig (bestemt dato og tid)',
         hoursLabel: 'Gyldig i antall timer',
         dateLabel: 'Utløper dato/tid',
-        adminLabel: 'Tillat endring av beskyttede master-/admin-plasser (1–2)',
-        adminWarn: 'Forsiktig: Plass 1–2 brukes ofte som master-/admin-kode på EasyFingerTouch.',
+        adminLabel: 'Tillat å skrive/slette beskyttede master-/admin-plasser (1–2) på låsen',
+        adminWarn: 'Forsiktig: Plass 1–2 brukes ofte som master-/admin-kode på EasyFingerTouch. (For «Lagre kun navn i Homey» kan plass 1–50 alltid navngis trygt uten å endre låsen.)',
         saveBtn: 'Lagre PIN på lås',
         savingBtn: 'Sender til lås via Zigbee...',
-        checkHeading: 'Sjekk plass på fysisk lås',
-        checkSub: 'Leser status (getPINCode) direkte fra låsen over Zigbee.',
-        checkBtn: 'Les status',
-        checkingBtn: 'Leser...',
+        saveLabelBtn: 'Lagre kun navn i Homey',
+        savingLabelBtn: 'Lagrer navn...',
         show: 'Vis',
         hide: 'Skjul',
         edit: 'Endre',
-        del: 'Slett',
+        delLock: 'Slett fra lås',
+        delLocal: 'Fjern fra liste',
         permanent: 'Fast',
         expires: 'Utløper',
         pendingDel: 'Venter på sletting',
+        labelOnly: 'Kun navn',
+        discovered: 'Oppdaget',
+        lastUsed: 'Sist brukt',
         locked: 'Låst',
         unlocked: 'Ulåst',
         autoOn: 'Autolås PÅ',
         autoOff: 'Autolås AV',
         savedOk: 'PIN lagret på låsen!',
+        savedLabelOk: 'Brukernavn lagret i Homey (låsen ble ikke endret).',
         deletedOk: 'PIN slettet fra låsen.',
-        confirmDelete: 'Slette PIN på plass #',
-        occupied: 'Opptatt',
-        available: 'Ledig',
+        removedLocalOk: 'Fjernet fra listen i Homey (låsen ble ikke endret).',
+        confirmDeleteLock: 'Slette PIN permanent fra låsen på plass #',
+        confirmRemoveLocal: 'Fjerne plass # fra listen i Homey (uten å slette koden i selve låsen)?',
+        infoNote: 'Tips: Av sikkerhetsgrunner tillater ikke EasyFingerTouch utlesing av eksisterende koder over Zigbee. Eksisterende brukerplasser (PIN, fingeravtrykk eller brikke) oppdages automatisk når de brukes på døren, eller du kan bruke «Lagre kun navn i Homey» for å gi dem navn (plass 1–50) uten å røre kodene i låsen.',
       },
       en: {
-        title: 'PIN Management',
-        subtitle: 'Manage user and guest PIN codes directly over Zigbee.',
+        title: 'PIN & User Management',
+        subtitle: 'Manage user and guest PINs over Zigbee, or label existing lock slots.',
         lockLabel: 'Door Lock',
         noLocks: 'No Onesti door lock paired yet.',
-        slotsHeading: 'Configured PIN Slots',
-        emptySlots: 'No PIN slots saved in the app yet.',
-        formHeading: 'Add or Update PIN',
+        slotsHeading: 'Configured & Discovered User Slots',
+        emptySlots: 'No slots saved yet. Active slots are auto-discovered when used on the lock, or add a PIN / label below.',
+        formHeading: 'Add PIN or Save Local User Label',
         slotLabelUser: 'Slot (3–50)',
         slotLabelAll: 'Slot (1–50)',
         nameLabel: 'User Name',
         namePlaceholder: 'e.g. Guest',
-        pinLabel: 'PIN Code (4–8 digits)',
+        pinLabel: 'PIN Code (4–8 digits — leave blank when saving name only)',
         pinPlaceholder: '4–8 digits',
         generate: 'Generate',
-        expiryLabel: 'Validity',
+        expiryLabel: 'Validity (applies when saving PIN to lock)',
         expNone: 'Permanent (no expiry)',
         expHours: 'Temporary (hours)',
         expDate: 'Temporary (specific date & time)',
         hoursLabel: 'Valid for (hours)',
         dateLabel: 'Expires at',
-        adminLabel: 'Allow modifying protected Master/Admin slots (1–2)',
-        adminWarn: 'Caution: Slots 1–2 are typically Master/Admin codes on EasyFingerTouch.',
+        adminLabel: 'Allow writing/deleting protected Master/Admin slots (1–2) on the lock',
+        adminWarn: 'Caution: Slots 1–2 are typically Master/Admin codes on EasyFingerTouch. ("Save Name Only" always works safely for slots 1–50 without modifying the lock.)',
         saveBtn: 'Save PIN to Lock',
         savingBtn: 'Sending over Zigbee...',
-        checkHeading: 'Check Physical Lock Slot',
-        checkSub: 'Reads slot status (getPINCode) directly from the lock over Zigbee.',
-        checkBtn: 'Read Status',
-        checkingBtn: 'Reading...',
+        saveLabelBtn: 'Save Name Only in Homey',
+        savingLabelBtn: 'Saving name...',
         show: 'Show',
         hide: 'Hide',
         edit: 'Edit',
-        del: 'Delete',
+        delLock: 'Delete from Lock',
+        delLocal: 'Remove from List',
         permanent: 'Permanent',
         expires: 'Expires',
         pendingDel: 'Pending deletion',
+        labelOnly: 'Label only',
+        discovered: 'Discovered',
+        lastUsed: 'Last used',
         locked: 'Locked',
         unlocked: 'Unlocked',
         autoOn: 'Auto-relock ON',
         autoOff: 'Auto-relock OFF',
         savedOk: 'PIN saved to lock!',
+        savedLabelOk: 'User name saved in Homey (lock unchanged).',
         deletedOk: 'PIN deleted from lock.',
-        confirmDelete: 'Delete PIN on slot #',
-        occupied: 'Occupied',
-        available: 'Available',
+        removedLocalOk: 'Removed from Homey list (lock unchanged).',
+        confirmDeleteLock: 'Permanently delete PIN from the physical lock on slot #',
+        confirmRemoveLocal: 'Remove slot # from the Homey list (without deleting it from the physical lock)?',
+        infoNote: 'Note: For security reasons, EasyFingerTouch firmware does not allow reading existing PINs over Zigbee. Existing slots (PIN, fingerprint, or RFID) are auto-discovered as they are used, or you can use "Save Name Only in Homey" for any slot (1–50) without touching the lock.',
       },
     };
 
@@ -341,9 +357,8 @@
       document.getElementById('t-admin-label').textContent = t('adminLabel');
       document.getElementById('admin-warn').textContent = t('adminWarn');
       document.getElementById('btn-save').textContent = t('saveBtn');
-      document.getElementById('t-check-heading').textContent = t('checkHeading');
-      document.getElementById('t-check-sub').textContent = t('checkSub');
-      document.getElementById('btn-check-slot').textContent = t('checkBtn');
+      document.getElementById('btn-save-label').textContent = t('saveLabelBtn');
+      document.getElementById('t-info-note').textContent = t('infoNote');
       updateAdminUi();
     }
 
@@ -379,8 +394,7 @@
     function updateAdminUi() {
       var allow = document.getElementById('allow-admin').checked;
       var slotInput = document.getElementById('slot-id');
-      slotInput.min = allow ? '1' : '3';
-      if (!allow && Number(slotInput.value) < 3) slotInput.value = '3';
+      slotInput.min = '1';
       document.getElementById('t-slot-label').textContent = allow ? t('slotLabelAll') : t('slotLabelUser');
       var warn = document.getElementById('admin-warn');
       warn.className = allow ? 'alert warn show' : 'alert warn';
@@ -397,12 +411,12 @@
         opt.textContent = t('noLocks');
         sel.appendChild(opt);
         document.getElementById('btn-save').disabled = true;
-        document.getElementById('btn-check-slot').disabled = true;
+        document.getElementById('btn-save-label').disabled = true;
         return;
       }
 
       document.getElementById('btn-save').disabled = false;
-      document.getElementById('btn-check-slot').disabled = false;
+      document.getElementById('btn-save-label').disabled = false;
 
       state.locks.forEach(function (lock) {
         var opt = document.createElement('option');
@@ -454,49 +468,66 @@
 
         var title = document.createElement('div');
         title.className = 'slot-title';
-        title.textContent = '#' + slot.slotId + ' — ' + slot.name;
+        var titleText = document.createElement('span');
+        titleText.textContent = '#' + slot.slotId + ' — ' + slot.name;
+        title.appendChild(titleText);
+
+        if (slot.discovered) {
+          var db = document.createElement('span');
+          db.className = 'badge info';
+          db.textContent = t('discovered');
+          title.appendChild(db);
+        } else if (!slot.hasPin) {
+          var lb = document.createElement('span');
+          lb.className = 'badge';
+          lb.textContent = t('labelOnly');
+          title.appendChild(lb);
+        }
         info.appendChild(title);
 
         var meta = document.createElement('div');
         meta.className = 'slot-meta';
-        var pinSpan = document.createElement('span');
-        pinSpan.className = 'pin-mask';
-        var revealed = Boolean(state.revealedSlots[slot.slotId]);
-        pinSpan.textContent = revealed ? slot.pin : slot.pinMasked;
-        meta.appendChild(pinSpan);
-
-        var expText = document.createElement('span');
-        if (slot.pendingDeletion) {
-          expText.textContent = ' · ' + t('pendingDel');
-        } else if (slot.expiresAt) {
-          expText.textContent = ' · ' + t('expires') + ': ' + formatDate(slot.expiresAt);
-        } else {
-          expText.textContent = ' · ' + t('permanent');
+        var parts = [];
+        if (slot.hasPin) {
+          var pinSpan = document.createElement('span');
+          pinSpan.className = 'pin-mask';
+          var revealed = Boolean(state.revealedSlots[slot.slotId]);
+          pinSpan.textContent = revealed ? slot.pin : slot.pinMasked;
+          meta.appendChild(pinSpan);
+          if (slot.pendingDeletion) parts.push(t('pendingDel'));
+          else if (slot.expiresAt) parts.push(t('expires') + ': ' + formatDate(slot.expiresAt));
+          else parts.push(t('permanent'));
         }
-        meta.appendChild(expText);
+        if (slot.lastUsedAt) {
+          parts.push(t('lastUsed') + ': ' + formatDate(slot.lastUsedAt));
+        }
+        if (parts.length > 0) {
+          var extra = document.createElement('span');
+          extra.textContent = (slot.hasPin ? ' · ' : '') + parts.join(' · ');
+          meta.appendChild(extra);
+        }
         info.appendChild(meta);
 
         var actions = document.createElement('div');
         actions.className = 'slot-actions';
 
-        var btnToggle = document.createElement('button');
-        btnToggle.type = 'button';
-        btnToggle.className = 'btn btn-secondary btn-sm';
-        btnToggle.textContent = revealed ? t('hide') : t('show');
-        btnToggle.addEventListener('click', function () {
-          state.revealedSlots[slot.slotId] = !state.revealedSlots[slot.slotId];
-          renderSlotList();
-        });
+        if (slot.hasPin) {
+          var btnToggle = document.createElement('button');
+          btnToggle.type = 'button';
+          btnToggle.className = 'btn btn-secondary btn-sm';
+          btnToggle.textContent = state.revealedSlots[slot.slotId] ? t('hide') : t('show');
+          btnToggle.addEventListener('click', function () {
+            state.revealedSlots[slot.slotId] = !state.revealedSlots[slot.slotId];
+            renderSlotList();
+          });
+          actions.appendChild(btnToggle);
+        }
 
         var btnEdit = document.createElement('button');
         btnEdit.type = 'button';
         btnEdit.className = 'btn btn-secondary btn-sm';
         btnEdit.textContent = t('edit');
         btnEdit.addEventListener('click', function () {
-          if (slot.slotId <= 2) {
-            document.getElementById('allow-admin').checked = true;
-            updateAdminUi();
-          }
           document.getElementById('slot-id').value = String(slot.slotId);
           document.getElementById('user-name').value = slot.name;
           document.getElementById('pin-code').value = slot.pin || '';
@@ -504,18 +535,29 @@
           updateExpiryUi();
           window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
         });
-
-        var btnDel = document.createElement('button');
-        btnDel.type = 'button';
-        btnDel.className = 'btn btn-danger btn-sm';
-        btnDel.textContent = t('del');
-        btnDel.addEventListener('click', function () {
-          handleDeleteSlot(slot);
-        });
-
-        actions.appendChild(btnToggle);
         actions.appendChild(btnEdit);
-        actions.appendChild(btnDel);
+
+        if (!slot.hasPin) {
+          var btnRemoveLocal = document.createElement('button');
+          btnRemoveLocal.type = 'button';
+          btnRemoveLocal.className = 'btn btn-secondary btn-sm';
+          btnRemoveLocal.textContent = t('delLocal');
+          btnRemoveLocal.addEventListener('click', function () {
+            handleDeleteSlot(slot, true);
+          });
+          actions.appendChild(btnRemoveLocal);
+        }
+
+        if (slot.hasPin || slot.slotId >= 3) {
+          var btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'btn btn-danger btn-sm';
+          btnDel.textContent = t('delLock');
+          btnDel.addEventListener('click', function () {
+            handleDeleteSlot(slot, false);
+          });
+          actions.appendChild(btnDel);
+        }
 
         item.appendChild(info);
         item.appendChild(actions);
@@ -612,50 +654,57 @@
         });
     }
 
-    function handleDeleteSlot(slot) {
+    function handleSaveLabelOnly() {
+      var cur = getSelectedLock();
+      if (!cur) return;
+
+      var slotId = Number(document.getElementById('slot-id').value);
+      var name = document.getElementById('user-name').value;
+      var btn = document.getElementById('btn-save-label');
+      btn.disabled = true;
+      btn.textContent = t('savingLabelBtn');
+
+      apiCall('POST', '/locks/' + encodeURIComponent(cur.id) + '/pins/' + slotId + '/label', {
+        name: name,
+      })
+        .then(function (res) {
+          cur.pins = res.pins || [];
+          renderSlotList();
+          showToast(t('savedLabelOk'), 'ok');
+        })
+        .catch(function (err) {
+          showToast(err.message || String(err), 'danger');
+        })
+        .finally(function () {
+          btn.disabled = false;
+          btn.textContent = t('saveLabelBtn');
+        });
+    }
+
+    function handleDeleteSlot(slot, localOnly) {
       var cur = getSelectedLock();
       if (!cur) return;
       var allowAdmin = slot.slotId <= 2;
-      if (!window.confirm(t('confirmDelete') + slot.slotId + ' (' + slot.name + ')?')) return;
+      var promptText = localOnly
+        ? t('confirmRemoveLocal').replace('#', '#' + slot.slotId + ' (' + slot.name + ')')
+        : t('confirmDeleteLock') + slot.slotId + ' (' + slot.name + ')?';
+      if (!window.confirm(promptText)) return;
 
+      var qs = [];
+      if (allowAdmin) qs.push('allowAdminSlots=true');
+      if (localOnly) qs.push('localOnly=true');
       var url = '/locks/' + encodeURIComponent(cur.id) + '/pins/' + slot.slotId
-        + (allowAdmin ? '?allowAdminSlots=true' : '');
+        + (qs.length ? '?' + qs.join('&') : '');
 
       apiCall('DELETE', url)
         .then(function (res) {
           cur.pins = res.pins || [];
           delete state.revealedSlots[slot.slotId];
           renderSlotList();
-          showToast(t('deletedOk'), 'ok');
+          showToast(localOnly ? t('removedLocalOk') : t('deletedOk'), 'ok');
         })
         .catch(function (err) {
           showToast(err.message || String(err), 'danger');
-        });
-    }
-
-    function handleCheckSlot() {
-      var cur = getSelectedLock();
-      if (!cur) return;
-      var slotId = Number(document.getElementById('check-slot-id').value);
-      var btn = document.getElementById('btn-check-slot');
-      var resEl = document.getElementById('check-result');
-      btn.disabled = true;
-      btn.textContent = t('checkingBtn');
-
-      apiCall('POST', '/locks/' + encodeURIComponent(cur.id) + '/pins/' + slotId + '/read', {})
-        .then(function (res) {
-          resEl.textContent = '#' + res.slotId + ': '
-            + (res.occupied ? t('occupied') : t('available'))
-            + ' (' + res.userStatus + ', type=' + res.userType + ')';
-          resEl.className = 'alert show ' + (res.occupied ? 'ok' : 'warn');
-        })
-        .catch(function (err) {
-          resEl.textContent = err.message || String(err);
-          resEl.className = 'alert show danger';
-        })
-        .finally(function () {
-          btn.disabled = false;
-          btn.textContent = t('checkBtn');
         });
     }
 
@@ -699,7 +748,7 @@
       });
 
       document.getElementById('btn-save').addEventListener('click', handleSavePin);
-      document.getElementById('btn-check-slot').addEventListener('click', handleCheckSlot);
+      document.getElementById('btn-save-label').addEventListener('click', handleSaveLabelOnly);
     }
   </script>
 </body>
