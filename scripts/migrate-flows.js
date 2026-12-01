@@ -1,18 +1,23 @@
 'use strict';
 
 /**
- * Safe Flow Migration Script: nl.305.easyaccess -> com.snurre66.onesti-lock
+ * Optional Flow Migration Utility: nl.305.easyaccess -> com.snurre66.onesti-lock
+ *
+ * Scans your Homey's standard and advanced flows for cards/tokens referencing
+ * your old Nimly (`nl.305.easyaccess`) lock device and remaps them to your newly
+ * paired `com.snurre66.onesti-lock` device (creating local JSON backups first).
  *
  * Usage:
- *   node scripts/migrate-flows.js                # Dry-run preview (no changes written)
- *   node scripts/migrate-flows.js --apply        # Backs up all affected flows and applies migration
- *   node scripts/migrate-flows.js --old-id <uuid> --new-id <uuid> --apply
+ *   node scripts/migrate-flows.js --old-id <old-device-uuid>              # Dry-run preview
+ *   node scripts/migrate-flows.js --old-id <old-device-uuid> --apply      # Backup + apply
+ *
+ * Tip: If the old Nimly device is still present in Homey, `--old-id` is auto-detected.
+ *      If you already deleted it, pass its previous Homey Device UUID via `--old-id`.
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_OLD_DEVICE_ID = '92c9ae78-78a3-422f-81b6-cd5f00e6ae22';
 const NEW_APP_ID = 'com.snurre66.onesti-lock';
 const OLD_APP_ID = 'nl.305.easyaccess';
 
@@ -26,11 +31,11 @@ function loadAthomApi() {
       return require(p);
     } catch (_) {}
   }
-  throw new Error('Could not locate global Homey CLI AthomApi module');
+  throw new Error('Could not locate global Homey CLI AthomApi module (install `npm i -g homey` and run `homey login`).');
 }
 
 function parseCliArgs(argv) {
-  const opts = { apply: false, oldId: DEFAULT_OLD_DEVICE_ID, newId: null };
+  const opts = { apply: false, oldId: null, newId: null };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--apply') opts.apply = true;
     else if (argv[i] === '--old-id' && argv[i + 1]) opts.oldId = argv[++i];
@@ -45,7 +50,7 @@ function remapCardId(card, oldUri, newUri) {
   const bareId = card.id.slice(oldUri.length + 1);
   let nextBare = bareId;
 
-  // Map Nimly card IDs to com.snurre66.onesti-lock equivalents
+  // Map official Nimly app card IDs to com.snurre66.onesti-lock equivalents
   if (bareId === 'auto_relock' && card.type === 'action') {
     nextBare = 'set_auto_relock';
   } else if (bareId === 'auto_relock' && card.type === 'condition') {
@@ -74,19 +79,6 @@ function migrateAdvancedFlow(flow, oldUri, newUri) {
 
     if (updated.ownerUri === oldUri || (updated.id && updated.id.startsWith(`${oldUri}:`))) {
       updated = remapCardId(updated, oldUri, newUri);
-      changes += 1;
-    }
-
-    // Update restartApp references in lock helper flows from Nimly -> Onesti Door Lock
-    if (
-      updated.id === 'homey:manager:system:restartApp'
-      && updated.args?.app?.id === OLD_APP_ID
-      && flow.name !== 'System_flows'
-    ) {
-      updated = {
-        ...updated,
-        args: { ...updated.args, app: { id: NEW_APP_ID, name: 'Onesti Dørlås' } },
-      };
       changes += 1;
     }
 
@@ -142,6 +134,18 @@ async function main() {
   const homey = await api.getActiveHomey();
 
   const devices = Object.values(await homey.devices.getDevices());
+
+  let oldId = opts.oldId;
+  if (!oldId) {
+    const oldDev = devices.find((d) => (d.driverId || '').includes(OLD_APP_ID));
+    if (!oldDev) {
+      throw new Error(
+        `No existing ${OLD_APP_ID} device found to auto-detect. Pass your previous lock's Device UUID via --old-id <uuid>.`,
+      );
+    }
+    oldId = oldDev.id;
+  }
+
   let newId = opts.newId;
   if (!newId) {
     const newDev = devices.find((d) => (d.driverId || '').includes(NEW_APP_ID));
@@ -153,7 +157,7 @@ async function main() {
     newId = newDev.id;
   }
 
-  const oldUri = `homey:device:${opts.oldId}`;
+  const oldUri = `homey:device:${oldId}`;
   const newUri = `homey:device:${newId}`;
 
   console.log(`Mode: ${opts.apply ? 'APPLY' : 'DRY-RUN (preview only)'}`);
@@ -180,12 +184,14 @@ async function main() {
     console.log(`Saving flow backups to: ${backupDir}\n`);
   }
 
+  let totalMatched = 0;
+
   // Advanced Flows
   for (const af of Object.values(advFlows)) {
     const { nextCards, changes } = migrateAdvancedFlow(af, oldUri, newUri);
     if (changes === 0) continue;
+    totalMatched += 1;
 
-    // Validate every migrated card against Homey's live registry
     const unresolved = [];
     for (const [k, c] of Object.entries(nextCards)) {
       if (validByType[c.type] && !validByType[c.type].has(c.id)) {
@@ -219,6 +225,7 @@ async function main() {
   for (const sf of Object.values(stdFlows)) {
     const { nextFlow, changes } = migrateStandardFlow(sf, oldUri, newUri);
     if (changes === 0) continue;
+    totalMatched += 1;
 
     console.log(`[Standard Flow] ${sf.name} (${sf.id}): ${changes} updates`);
     if (opts.apply) {
@@ -238,7 +245,9 @@ async function main() {
     }
   }
 
-  if (!opts.apply) {
+  if (totalMatched === 0) {
+    console.log('No flows matched the specified old lock UUID.');
+  } else if (!opts.apply) {
     console.log('\nDry-run complete. Re-run with --apply to write changes to Homey.');
   }
 }

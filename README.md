@@ -21,16 +21,19 @@ homey app validate --level publish
 homey app install
 ```
 
-## Migrating Existing Flows After Re-Pairing
+## Optional: Migrating Existing Flows from `nl.305.easyaccess`
 
-1. Install this app with `homey app install` (never use `--clean`).
-2. Temporarily disable the official Nimly app in Homey so Homey pairs the lock to **Onesti Door Lock**.
-3. Remove the old lock device and pair your EasyFingerTouch/EasyCodeTouch.
-4. Preview flow updates:
+If you are switching an already-paired lock from the official Nimly (`nl.305.easyaccess`) app, you can either reconnect your flows manually in the Homey app or use the generic helper script [`scripts/migrate-flows.js`](scripts/migrate-flows.js). It scans **your** Homey's Standard and Advanced Flows for cards/tokens referencing your previous lock device ID and remaps them to your newly paired device (creating local backups in `backups/` first).
+
+1. Note your old lock's Device UUID from [Homey Developer Tools](https://tools.developer.homey.app/tools/devices) before deleting it.
+2. Install this app with `homey app install` (never use `--clean`), temporarily disable the official Nimly app, remove the old lock device, and pair your lock to **Onesti Door Lock**.
+3. Preview the exact flow updates on your Homey (dry-run, makes no changes):
    ```powershell
-   node scripts/migrate-flows.js
+   node scripts/migrate-flows.js --old-id <your-old-device-uuid>
    ```
-5. Apply flow migration (automatically saves backups to `backups/`):
+4. Apply the migration (backs up all modified flows to `backups/` and validates every card against Homey's registry before saving):
    ```powershell
-   node scripts/migrate-flows.js --apply
+   node scripts/migrate-flows.js --old-id <your-old-device-uuid> --apply
    ```
+
+*(Note: Requires `homey` CLI installed globally and authenticated via `homey login`. Any flow cards referencing app-level restarts or PIN management are not automatically rewritten and should be reviewed manually.)*
