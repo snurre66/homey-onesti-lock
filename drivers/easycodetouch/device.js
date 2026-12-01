@@ -6,6 +6,7 @@ const { CLUSTER } = require('zigbee-clusters');
 require('../../lib/OnestiDoorLockCluster');
 const CommandQueue = require('../../lib/CommandQueue');
 const OnestiEventParser = require('../../lib/OnestiEventParser');
+const PinManager = require('../../lib/PinManager');
 
 const SOUND_VOLUME_TO_ZCL = {
   off: 0,
@@ -20,14 +21,21 @@ const SOUND_VOLUME_FROM_ZCL = {
 };
 
 const EMPTY_PIN = Buffer.alloc(0);
+const PIN_STORE_KEY = 'pin_slots';
 
 class EasyCodeTouchDevice extends ZigBeeDevice {
   async onNodeInit({ zclNode }) {
     this._zclNode = zclNode;
     this._queue = new CommandQueue();
     this._fallbackPollTimer = null;
+    this._expiryInterval = null;
+    this._bootExpiryTimer = null;
+    this._processingExpiry = false;
     this._lastEventFingerprint = null;
     this._lastEventTime = 0;
+
+    // Load persisted PIN slot metadata (masked codes, friendly names, expiry timestamps)
+    this._pinSlots = this._loadPinSlotsFromStore();
 
     // Locate endpoint carrying the DoorLock cluster (Onesti uses endpoint 11)
     this._doorLockEndpointId = this._resolveEndpointId(zclNode, CLUSTER.DOOR_LOCK.NAME, 11);
@@ -41,7 +49,7 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
       return;
     }
 
-    // Ensure capabilities exist when upgrading an already-paired device in the future
+    // Ensure capabilities exist when upgrading an already-paired device
     await this._ensureCapabilities();
 
     // Register interactive capability listeners through the serialized CommandQueue
@@ -65,7 +73,90 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     // Start optional user-configured fallback poll (disabled by default: 0 min)
     this._setupFallbackPoll(this.getSetting('fallback_poll_minutes'));
 
+    // Start reboot-safe temporary PIN expiry scheduler
+    this._startPinExpiryScheduler();
+
     this.log(`EasyCodeTouch initialized on endpoint ${this._doorLockEndpointId} (firstInit=${this.isFirstInit()})`);
+  }
+
+  _loadPinSlotsFromStore() {
+    try {
+      const stored = this.getStoreValue(PIN_STORE_KEY);
+      if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+        return { ...stored };
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  async _savePinSlotsToStore() {
+    await this.setStoreValue(PIN_STORE_KEY, this._pinSlots);
+  }
+
+  _startPinExpiryScheduler() {
+    if (this._bootExpiryTimer) {
+      this.homey.clearTimeout(this._bootExpiryTimer);
+      this._bootExpiryTimer = null;
+    }
+    if (this._expiryInterval) {
+      this.homey.clearInterval(this._expiryInterval);
+      this._expiryInterval = null;
+    }
+
+    // Check shortly after boot in case a temporary PIN expired while Homey was rebooting
+    this._bootExpiryTimer = this.homey.setTimeout(() => {
+      this._bootExpiryTimer = null;
+      this._processExpiredPins().catch((err) => this.error('Boot PIN expiry check error:', err.message || err));
+    }, 5000);
+
+    // Check every 60 seconds for expired guest PINs (no Zigbee traffic unless a slot actually expires)
+    this._expiryInterval = this.homey.setInterval(() => {
+      this._processExpiredPins().catch((err) => this.error('PIN expiry check error:', err.message || err));
+    }, 60 * 1000);
+  }
+
+  async _processExpiredPins(nowMs = Date.now()) {
+    if (this._processingExpiry || !this._doorLockCluster) return;
+    const expired = PinManager.getExpiredSlots(this._pinSlots, nowMs);
+    if (expired.length === 0) return;
+
+    this._processingExpiry = true;
+    try {
+      for (const entry of expired) {
+        const key = String(entry.slotId);
+        try {
+          await this.deletePin({
+            slotId: entry.slotId,
+            allowAdminSlots: entry.slotId <= 2,
+          });
+          this.log(`Expired temporary PIN automatically removed from slot #${entry.slotId}`);
+          if (typeof this.driver.triggerPinExpired === 'function') {
+            await this.driver.triggerPinExpired(this, {
+              slotId: key,
+              userName: entry.name || `Bruker #${entry.slotId}`,
+            });
+          }
+        } catch (err) {
+          const failCount = (entry.deleteFailCount || 0) + 1;
+          this._pinSlots[key] = {
+            ...entry,
+            pendingDeletion: true,
+            deleteFailCount: failCount,
+          };
+          await this._savePinSlotsToStore().catch(() => {});
+          this.error(`Failed to delete expired PIN on slot #${entry.slotId} (attempt ${failCount}):`, err.message || err);
+
+          if (failCount === 2) {
+            await this.driver.triggerLockUnresponsive(this, {
+              operation: `expire_pin_slot_${entry.slotId}`,
+              error: err.message || String(err),
+            });
+          }
+        }
+      }
+    } finally {
+      this._processingExpiry = false;
+    }
   }
 
   _resolveEndpointId(zclNode, clusterName, preferredId) {
@@ -222,8 +313,9 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     this._lastEventFingerprint = fp;
     this._lastEventTime = now;
 
+    const userName = PinManager.resolveUserName(this._pinSlots, evt.userId);
     const isNorwegian = this._isNorwegian();
-    const summary = OnestiEventParser.formatActionSummary(evt, isNorwegian);
+    const summary = OnestiEventParser.formatActionSummary(evt, isNorwegian, userName);
     if (this.getCapabilityValue('last_lock_action') !== summary) {
       await this.setCapabilityValue('last_lock_action', summary).catch((err) => {
         this.error('Failed to update last_lock_action:', err);
@@ -233,6 +325,7 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     await this.driver.triggerLockEvent(this, {
       source: evt.source,
       userId: evt.userId,
+      userName,
       reason: evt.reason,
     });
   }
@@ -315,6 +408,128 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
       error: errMsg,
     });
     throw new Error(errMsg);
+  }
+
+  /**
+   * Return sorted list of stored PIN slots for the Settings UI.
+   */
+  getPinSlots() {
+    return PinManager.listSlots(this._pinSlots);
+  }
+
+  /**
+   * Program a PIN code onto the physical lock via Zigbee DoorLock setPINCode.
+   * Never logs raw PIN digits.
+   *
+   * @param {{ slotId: number|string, pin: string, name?: string, expiresAt?: string|null, allowAdminSlots?: boolean }} params
+   */
+  async setPin({
+    slotId, pin, name = '', expiresAt = null, allowAdminSlots = false,
+  }) {
+    const validSlot = PinManager.validateSlotId(slotId, { allowAdminSlots });
+    const validPin = PinManager.validatePin(pin, this._pinSlots, validSlot);
+    const cleanName = PinManager.normalizeName(name, validSlot);
+
+    let normalizedExpiry = null;
+    if (expiresAt) {
+      const expMs = Date.parse(expiresAt);
+      if (!Number.isFinite(expMs) || expMs <= Date.now()) {
+        throw new Error('Expiry timestamp must be a valid future date/time');
+      }
+      normalizedExpiry = new Date(expMs).toISOString();
+    }
+
+    return this._queue.enqueue(async () => {
+      if (!this._doorLockCluster) {
+        throw new Error('DoorLock cluster is not available');
+      }
+
+      const response = await this._doorLockCluster.setPINCode({
+        userId: validSlot,
+        userStatus: 'occupiedEnabled',
+        userType: validSlot <= 2 ? 'masterUser' : 'unrestricted',
+        pinCode: Buffer.from(validPin, 'ascii'),
+      });
+
+      const statusInfo = PinManager.parseZclStatus(response);
+      if (!statusInfo.ok) {
+        throw new Error(statusInfo.message);
+      }
+
+      this._pinSlots[String(validSlot)] = {
+        slotId: validSlot,
+        name: cleanName,
+        pin: validPin,
+        updatedAt: new Date().toISOString(),
+        expiresAt: normalizedExpiry,
+        pendingDeletion: false,
+        deleteFailCount: 0,
+      };
+      await this._savePinSlotsToStore();
+
+      this.log(`PIN programmed on slot #${validSlot} (${cleanName}, digits=${validPin.length}, expires=${normalizedExpiry || 'never'})`);
+      return PinManager.listSlots({ [String(validSlot)]: this._pinSlots[String(validSlot)] })[0];
+    });
+  }
+
+  /**
+   * Delete a PIN code from the physical lock via Zigbee DoorLock clearPINCode.
+   *
+   * @param {{ slotId: number|string, allowAdminSlots?: boolean }} params
+   */
+  async deletePin({ slotId, allowAdminSlots = false }) {
+    const validSlot = PinManager.validateSlotId(slotId, { allowAdminSlots });
+
+    return this._queue.enqueue(async () => {
+      if (!this._doorLockCluster) {
+        throw new Error('DoorLock cluster is not available');
+      }
+
+      const response = await this._doorLockCluster.clearPINCode({
+        userId: validSlot,
+      });
+
+      const statusInfo = PinManager.parseZclStatus(response);
+      if (!statusInfo.ok) {
+        throw new Error(statusInfo.message);
+      }
+
+      delete this._pinSlots[String(validSlot)];
+      await this._savePinSlotsToStore();
+
+      this.log(`PIN deleted from slot #${validSlot}`);
+      return { slotId: validSlot, deleted: true };
+    });
+  }
+
+  /**
+   * Query the physical lock for whether a slot is currently occupied (getPINCode).
+   *
+   * @param {{ slotId: number|string }} params
+   */
+  async readPinStatus({ slotId }) {
+    const validSlot = PinManager.validateSlotId(slotId, { allowAdminSlots: true });
+
+    return this._queue.enqueue(async () => {
+      if (!this._doorLockCluster) {
+        throw new Error('DoorLock cluster is not available');
+      }
+
+      const res = await this._doorLockCluster.getPINCode({ userId: validSlot });
+      const userStatus = res?.userStatus ?? 'unknown';
+      const userType = res?.userType ?? 'unknown';
+      const occupied = userStatus === 'occupiedEnabled' || userStatus === 'occupiedDisabled' || userStatus === 1 || userStatus === 3;
+      const pinLen = Buffer.isBuffer(res?.pinCode) ? res.pinCode.length : 0;
+
+      this.log(`Read slot #${validSlot} status from lock: status=${userStatus}, occupied=${occupied}`);
+      return {
+        slotId: validSlot,
+        userStatus: String(userStatus),
+        userType: String(userType),
+        occupied,
+        pinLength: pinLen,
+      };
+    });
   }
 
   /**
@@ -414,7 +629,6 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
           await this._writeAutoRelockRaw(false);
           await this._queue.sleep(spacingMs);
 
-          // Check real state (or cached state if read fails) before unlocking
           let currentlyLocked = this.getCapabilityValue('locked');
           try {
             currentlyLocked = await this._readPhysicalLockState();
@@ -507,6 +721,14 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     if (this._fallbackPollTimer) {
       this.homey.clearInterval(this._fallbackPollTimer);
       this._fallbackPollTimer = null;
+    }
+    if (this._bootExpiryTimer) {
+      this.homey.clearTimeout(this._bootExpiryTimer);
+      this._bootExpiryTimer = null;
+    }
+    if (this._expiryInterval) {
+      this.homey.clearInterval(this._expiryInterval);
+      this._expiryInterval = null;
     }
     if (this._queue) {
       this._queue.destroy();

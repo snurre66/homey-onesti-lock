@@ -20,6 +20,7 @@ Module._load = function patchedLoad(request, parent, isMain) {
 const CommandQueue = require('../lib/CommandQueue');
 const OnestiEventParser = require('../lib/OnestiEventParser');
 const OnestiDoorLockCluster = require('../lib/OnestiDoorLockCluster');
+const PinManager = require('../lib/PinManager');
 
 test('OnestiDoorLockCluster extends DoorLockCluster with 0x0100 and 0x0101 attributes', () => {
   assert.equal(OnestiDoorLockCluster.ID, 0x0101);
@@ -157,6 +158,18 @@ function createMockedDevice({ isFirstInit = false, settings = {} } = {}) {
     calls.push({ op: 'readAttributes', attrs });
     return { lockState: 'locked' };
   };
+  doorLock.setPINCode = async (args) => {
+    calls.push({ op: 'setPINCode', args });
+    return { status: 0 };
+  };
+  doorLock.clearPINCode = async (args) => {
+    calls.push({ op: 'clearPINCode', args });
+    return { status: 0 };
+  };
+  doorLock.getPINCode = async (args) => {
+    calls.push({ op: 'getPINCode', args });
+    return { userId: args.userId, userStatus: 'occupiedEnabled', userType: 'unrestricted', pinCode: Buffer.from('1234', 'ascii') };
+  };
 
   const powerCfg = new EventEmitter();
   powerCfg.readAttributes = async () => ({ batteryPercentageRemaining: 85 });
@@ -194,17 +207,29 @@ function createMockedDevice({ isFirstInit = false, settings = {} } = {}) {
     configureReportingCalls: 0,
     lockEvents: [],
     unresponsiveEvents: [],
+    pinExpiredEvents: [],
+    logs: [],
   };
 
+  const store = {};
+
   const dev = Object.create(EasyCodeTouchDevice.prototype);
-  dev.log = () => {};
-  dev.error = () => {};
+  dev.log = (...a) => {
+    events.logs.push(a.join(' '));
+  };
+  dev.error = (...a) => {
+    events.logs.push(a.join(' '));
+  };
   dev.isFirstInit = () => isFirstInit;
   dev.hasCapability = () => true;
   dev.addCapability = async () => {};
   dev.getCapabilityValue = (cap) => capValues[cap];
   dev.setCapabilityValue = async (cap, val) => {
     capValues[cap] = val;
+  };
+  dev.getStoreValue = (key) => store[key];
+  dev.setStoreValue = async (key, val) => {
+    store[key] = val;
   };
   dev.getSetting = (key) => deviceSettings[key];
   dev.setSettings = async (patch) => {
@@ -218,6 +243,8 @@ function createMockedDevice({ isFirstInit = false, settings = {} } = {}) {
     i18n: { getLanguage: () => 'no' },
     setInterval,
     clearInterval,
+    setTimeout,
+    clearTimeout,
   };
   dev.driver = {
     triggerLockEvent: async (_d, tokens) => {
@@ -226,9 +253,12 @@ function createMockedDevice({ isFirstInit = false, settings = {} } = {}) {
     triggerLockUnresponsive: async (_d, tokens) => {
       events.unresponsiveEvents.push(tokens);
     },
+    triggerPinExpired: async (_d, tokens) => {
+      events.pinExpiredEvents.push(tokens);
+    },
   };
 
-  return { dev, zclNode, doorLock, powerCfg, calls, capValues, events };
+  return { dev, zclNode, doorLock, powerCfg, calls, capValues, events, store };
 }
 
 test('onNodeInit runs configureAttributeReporting ONLY on isFirstInit()', async () => {
@@ -309,6 +339,93 @@ test('battery report sets alarm_battery when at or below threshold', async () =>
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(ctx.capValues.measure_battery, 95);
   assert.equal(ctx.capValues.alarm_battery, false);
+
+  await ctx.dev.onUninit();
+});
+
+test('PinManager enforces slot 1-2 protection, 4-8 digit PIN format, and duplicate rejection', () => {
+  assert.throws(() => PinManager.validateSlotId(1), /protected Master\/Admin/);
+  assert.throws(() => PinManager.validateSlotId(2), /protected Master\/Admin/);
+  assert.equal(PinManager.validateSlotId(1, { allowAdminSlots: true }), 1);
+  assert.equal(PinManager.validateSlotId(3), 3);
+  assert.throws(() => PinManager.validateSlotId(51), /between 3 and 50/);
+
+  assert.equal(PinManager.validatePin('482910'), '482910');
+  assert.throws(() => PinManager.validatePin('123'), /4 to 8/);
+  assert.throws(() => PinManager.validatePin('12ab'), /4 to 8/);
+  assert.throws(
+    () => PinManager.validatePin('482910', { 5: { slotId: 5, pin: '482910' } }, 6),
+    /already assigned to slot #5/,
+  );
+
+  const rnd = PinManager.generateRandomPin(6, ['482910']);
+  assert.match(rnd, /^\d{6}$/);
+  assert.notEqual(rnd, '482910');
+
+  assert.equal(PinManager.parseZclStatus({ status: 0 }).ok, true);
+  assert.equal(PinManager.parseZclStatus({ status: 3 }).ok, false);
+  assert.match(PinManager.parseZclStatus({ status: 3 }).message, /Duplicate/);
+});
+
+test('device.setPin / deletePin send ZCL commands, never log raw PIN, and resolve userName in events', async () => {
+  const ctx = createMockedDevice({ isFirstInit: false });
+  await ctx.dev.onNodeInit({ zclNode: ctx.zclNode });
+
+  await ctx.dev.setPin({ slotId: 10, pin: '739152', name: 'Gjest' });
+
+  const setCall = ctx.calls.find((c) => c.op === 'setPINCode');
+  assert.ok(setCall);
+  assert.equal(setCall.args.userId, 10);
+  assert.equal(setCall.args.userStatus, 'occupiedEnabled');
+  assert.equal(setCall.args.userType, 'unrestricted');
+  assert.equal(setCall.args.pinCode.toString('ascii'), '739152');
+
+  // Verify raw PIN digits NEVER appear in device logs
+  assert.equal(
+    ctx.events.logs.some((line) => line.includes('739152')),
+    false,
+  );
+
+  // Trigger a keypad unlock by slot #10 -> verify friendly userName resolves
+  ctx.doorLock.emit('attr.lastAction', 0x0202000a);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(ctx.capValues.last_lock_action, 'Ulåst (Kodepanel: Gjest)');
+  assert.equal(ctx.events.lockEvents[0].userName, 'Gjest');
+
+  // Delete PIN
+  await ctx.dev.deletePin({ slotId: 10 });
+  assert.ok(ctx.calls.some((c) => c.op === 'clearPINCode' && c.args.userId === 10));
+  assert.equal(ctx.dev.getPinSlots().length, 0);
+
+  await ctx.dev.onUninit();
+});
+
+test('expired temporary PIN is automatically deleted and triggers pin_expired (or lock_unresponsive on failure)', async () => {
+  const ctx = createMockedDevice({ isFirstInit: false });
+  await ctx.dev.onNodeInit({ zclNode: ctx.zclNode });
+
+  // Schedule a temporary PIN expiring 1 hour from now, then evaluate expiry 2 hours later
+  const futureExp = new Date(Date.now() + 3600 * 1000).toISOString();
+  await ctx.dev.setPin({ slotId: 12, pin: '618429', name: 'Håndverker', expiresAt: futureExp });
+  assert.equal(ctx.dev.getPinSlots().length, 1);
+
+  await ctx.dev._processExpiredPins(Date.now() + 7200 * 1000);
+  assert.equal(ctx.dev.getPinSlots().length, 0);
+  assert.equal(ctx.events.pinExpiredEvents.length, 1);
+  assert.deepEqual(ctx.events.pinExpiredEvents[0], { slotId: '12', userName: 'Håndverker' });
+
+  // Test retry + lock_unresponsive if clearPINCode fails twice
+  ctx.doorLock.clearPINCode = async () => {
+    throw new Error('Zigbee timeout');
+  };
+  await ctx.dev.setPin({ slotId: 14, pin: '509381', name: 'Bud', expiresAt: futureExp });
+  await ctx.dev._processExpiredPins(Date.now() + 7200 * 1000);
+  assert.equal(ctx.dev.getPinSlots()[0].pendingDeletion, true);
+  assert.equal(ctx.events.unresponsiveEvents.length, 0);
+
+  await ctx.dev._processExpiredPins(Date.now() + 7260 * 1000);
+  assert.equal(ctx.events.unresponsiveEvents.length, 1);
+  assert.equal(ctx.events.unresponsiveEvents[0].operation, 'expire_pin_slot_14');
 
   await ctx.dev.onUninit();
 });

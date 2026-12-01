@@ -1,6 +1,6 @@
 {
   "id": "com.snurre66.onesti-lock",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "compatibility": ">=5.0.0",
   "sdk": 3,
   "platforms": ["local"],
@@ -9,8 +9,8 @@
     "no": "Onesti Dørlås"
   },
   "description": {
-    "en": "Reliable Zigbee control for Onesti / EasyAccess EasyFingerTouch and EasyCodeTouch smart door locks with verified locking and command queuing.",
-    "no": "Pålitelig Zigbee-styring for Onesti / EasyAccess EasyFingerTouch og EasyCodeTouch smarte dørlåser med verifisert låsing og kommandokø."
+    "en": "Reliable Zigbee control and PIN management for Onesti / EasyAccess EasyFingerTouch and EasyCodeTouch smart door locks with verified locking and command queuing.",
+    "no": "Pålitelig Zigbee-styring og PIN-administrasjon for Onesti / EasyAccess EasyFingerTouch og EasyCodeTouch smarte dørlåser med verifisert låsing og kommandokø."
   },
   "category": ["security"],
   "brandColor": "#1E3A5F",
@@ -19,6 +19,32 @@
     "email": "48808867+snurre66@users.noreply.github.com"
   },
   "permissions": [],
+  "api": {
+    "getLocks": {
+      "method": "GET",
+      "path": "/locks"
+    },
+    "getPins": {
+      "method": "GET",
+      "path": "/locks/:deviceId/pins"
+    },
+    "setPin": {
+      "method": "POST",
+      "path": "/locks/:deviceId/pins"
+    },
+    "deletePin": {
+      "method": "DELETE",
+      "path": "/locks/:deviceId/pins/:slotId"
+    },
+    "readPinStatus": {
+      "method": "POST",
+      "path": "/locks/:deviceId/pins/:slotId/read"
+    },
+    "generatePin": {
+      "method": "GET",
+      "path": "/generate-pin"
+    }
+  },
   "images": {
     "small": "/assets/images/small.png",
     "large": "/assets/images/large.png",

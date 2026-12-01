@@ -12,6 +12,7 @@ This app was built specifically to fix real-world Zigbee reliability issues enco
 | **App Restarts & Updates** | Re-initializes Zigbee bindings/reporting on restarts/updates, which can leave the sleepy Onesti Zigbee module wedged until a physical battery pull. | **Safe `onNodeInit`:** Runs `configureAttributeReporting` only on initial pairing (`isFirstInit()`), keeping the sleepy `EndDevice` stable across app restarts. |
 | **Auto-Relock + Lock/Unlock Timing** | Back-to-back `auto_relock` and `lock`/`unlock` calls frequently collide on the sleepy module, causing `auto_relock = false` to be dropped and the door to re-lock 7s later. | **Built-in FIFO `CommandQueue`** with configurable spacing (default `6s`) so Zigbee writes never collide, plus **atomic Day Mode & Night Lock** Flow actions that verify past the 7s timer. |
 | **Capabilities & Visibility** | `auto_relock` is hidden inside device settings; no `alarm_battery` capability; no human-readable last-action tile. | First-class **`auto_relock`** toggle capability, **`alarm_battery`** (configurable threshold), **`last_lock_action`** tile (decoded from Onesti `0x0100`), and accurate `0–100` battery scaling. |
+| **PIN Management** | Basic Flow cards (`set_pin` / `delete_pin`) only; no built-in UI, no slot names, no temporary guest PIN expiry, and no admin-slot safeguard on `set_pin`. | **Interactive App Settings PIN Manager UI** (`settings/index.html`) + Flow cards: named user slots (shown in `Last action` & `lock_event`), masked PINs with *"Show"* toggle, 1-click random PIN generator, Master/Admin slot `1–2` protection, live `getPINCode` slot check, and **reboot-safe temporary guest PINs** with automatic deletion (`pin_expired`). |
 | **Source Code & Control** | Closed-source proprietary app; automatic store updates can change behavior unexpectedly. | **100% open-source (MIT)** with automated unit tests (`node --test`), full control over updates, and transparent ZCL handling. |
 
 ## Key Reliability Features
@@ -22,6 +23,10 @@ This app was built specifically to fix real-world Zigbee reliability issues enco
 - **Atomic Flow Actions:**
   - *Lock and enable auto-relock (verified)*
   - *Unlock and disable auto-relock (day mode)*
+- **PIN Code Management (App Settings UI + Flow Cards):**
+  - Interactive PIN manager in **Settings → Apps → Onesti Door Lock → Configure App** (`settings/index.html`): view/add/edit/delete user slots, masked PINs with *"Show"* toggle, 1-click random PIN generator, live physical slot inspection (`getPINCode`), and friendly user names shown in `Last action` and `lock_event` (`userName` token).
+  - **Master/Admin slot protection:** Slots `1–2` are protected by default (user slots `3–50` in Flow cards, explicit opt-in checkbox required in UI for `1–2`).
+  - **Temporary guest PINs:** Optional expiry time (hours or date/time) with reboot-safe automatic `clearPINCode` deletion and `pin_expired` trigger.
 
 ## Development Commands
 

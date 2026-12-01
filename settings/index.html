@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
+  <style>
+    :root {
+      --brand: #1E3A5F;
+      --brand-hover: #152b47;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1c2430;
+      --muted: #5f6c7b;
+      --border: #e1e6ed;
+      --danger: #c62828;
+      --danger-bg: #fdecea;
+      --ok: #1b7a43;
+      --ok-bg: #e7f6ed;
+      --warn: #9a5b00;
+      --warn-bg: #fff6e5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    h1 { font-size: 18px; margin: 0 0 4px; color: var(--brand); }
+    h2 { font-size: 15px; margin: 0 0 12px; color: var(--text); }
+    .subtitle { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #edf2f7;
+      color: var(--text);
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .badge.danger { background: var(--danger-bg); color: var(--danger); }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="datetime-local"], select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus { outline: 2px solid rgba(30, 58, 95, 0.25); border-color: var(--brand); }
+    .row { display: flex; gap: 10px; margin-bottom: 10px; }
+    .col { flex: 1; min-width: 0; }
+    .col-sm { flex: 0 0 110px; }
+    .pin-input-row { display: flex; gap: 8px; }
+    .pin-input-row input { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 2px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+    .btn-secondary { background: #e8eef5; color: var(--brand); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .checkbox-row input { width: auto; margin: 0; }
+    .alert {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .alert.ok { background: var(--ok-bg); color: var(--ok); }
+    .alert.danger { background: var(--danger-bg); color: var(--danger); }
+    .alert.warn { background: var(--warn-bg); color: var(--warn); }
+    .slot-list { display: flex; flex-direction: column; gap: 8px; }
+    .slot-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #fafbfd;
+    }
+    .slot-info { flex: 1; min-width: 170px; }
+    .slot-title { font-weight: 600; font-size: 14px; }
+    .slot-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pin-mask { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; letter-spacing: 1px; }
+    .slot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .empty { text-align: center; padding: 18px; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="t-title">PIN-administrasjon</h1>
+    <p class="subtitle" id="t-subtitle">Administrer bruker- og gjestekoder direkte over Zigbee.</p>
+    <div id="lock-selector-wrap">
+      <label for="lock-select" id="t-lock-label">Dørlås</label>
+      <select id="lock-select"></select>
+    </div>
+    <div class="badges" id="lock-badges"></div>
+  </div>
+
+  <div id="toast" class="alert"></div>
+
+  <div class="card">
+    <h2 id="t-slots-heading">Registrerte PIN-plasser</h2>
+    <div id="slot-list" class="slot-list"></div>
+  </div>
+
+  <div class="card">
+    <h2 id="t-form-heading">Legg til eller endre PIN</h2>
+    <div class="row">
+      <div class="col-sm">
+        <label for="slot-id" id="t-slot-label">Plass (3–50)</label>
+        <input id="slot-id" type="number" min="3" max="50" value="3" />
+      </div>
+      <div class="col">
+        <label for="user-name" id="t-name-label">Brukernavn</label>
+        <input id="user-name" type="text" maxlength="40" placeholder="f.eks. Gjest" />
+      </div>
+    </div>
+
+    <div style="margin-bottom: 10px;">
+      <label for="pin-code" id="t-pin-label">PIN-kode (4–8 siffer)</label>
+      <div class="pin-input-row">
+        <input id="pin-code" type="text" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="6 siffer" />
+        <button id="btn-generate" type="button" class="btn btn-secondary">Generer</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom: 10px;">
+      <label for="expiry-mode" id="t-expiry-label">Gyldighet</label>
+      <select id="expiry-mode">
+        <option value="none" id="t-exp-none">Fast (ingen utløp)</option>
+        <option value="hours" id="t-exp-hours">Midlertidig (antall timer)</option>
+        <option value="datetime" id="t-exp-date">Midlertidig (bestemt dato og tid)</option>
+      </select>
+    </div>
+
+    <div id="expiry-hours-wrap" style="display: none; margin-bottom: 10px;">
+      <label for="expiry-hours" id="t-hours-label">Gyldig i antall timer</label>
+      <input id="expiry-hours" type="number" min="1" max="720" value="24" />
+      <div class="preset-row">
+        <button type="button" class="btn btn-secondary btn-sm preset-h" data-h="4">4t</button>
+        <button type="button" class="btn btn-secondary btn-sm preset-h" data-h="24">24t</button>
+        <button type="button" class="btn btn-secondary btn-sm preset-h" data-h="72">3 dager</button>
+        <button type="button" class="btn btn-secondary btn-sm preset-h" data-h="168">7 dager</button>
+      </div>
+    </div>
+
+    <div id="expiry-date-wrap" style="display: none; margin-bottom: 10px;">
+      <label for="expiry-datetime" id="t-date-label">Utløper dato/tid</label>
+      <input id="expiry-datetime" type="datetime-local" />
+    </div>
+
+    <label class="checkbox-row">
+      <input id="allow-admin" type="checkbox" />
+      <span id="t-admin-label">Tillat endring av beskyttede master-/admin-plasser (1–2)</span>
+    </label>
+    <div id="admin-warn" class="alert warn"></div>
+
+    <button id="btn-save" type="button" class="btn btn-primary" style="width: 100%;">Lagre PIN på lås</button>
+  </div>
+
+  <div class="card">
+    <h2 id="t-check-heading">Sjekk plass på fysisk lås</h2>
+    <p class="subtitle" id="t-check-sub">Leser status (getPINCode) direkte fra låsen over Zigbee.</p>
+    <div class="pin-input-row">
+      <input id="check-slot-id" type="number" min="1" max="50" value="3" style="max-width: 110px;" />
+      <button id="btn-check-slot" type="button" class="btn btn-secondary">Les status</button>
+    </div>
+    <div id="check-result" class="alert" style="margin-top: 10px; margin-bottom: 0;"></div>
+  </div>
+
+  <script type="text/javascript">
+    var state = {
+      homey: null,
+      lang: 'no',
+      timezone: 'UTC',
+      locks: [],
+      selectedLockId: null,
+      revealedSlots: {},
+    };
+
+    var I18N = {
+      no: {
+        title: 'PIN-administrasjon',
+        subtitle: 'Administrer bruker- og gjestekoder direkte over Zigbee.',
+        lockLabel: 'Dørlås',
+        noLocks: 'Ingen Onesti-dørlås paret ennå.',
+        slotsHeading: 'Registrerte PIN-plasser',
+        emptySlots: 'Ingen PIN-plasser er registrert i appen ennå.',
+        formHeading: 'Legg til eller endre PIN',
+        slotLabelUser: 'Plass (3–50)',
+        slotLabelAll: 'Plass (1–50)',
+        nameLabel: 'Brukernavn',
+        namePlaceholder: 'f.eks. Gjest',
+        pinLabel: 'PIN-kode (4–8 siffer)',
+        pinPlaceholder: '4–8 siffer',
+        generate: 'Generer',
+        expiryLabel: 'Gyldighet',
+        expNone: 'Fast (ingen utløp)',
+        expHours: 'Midlertidig (antall timer)',
+        expDate: 'Midlertidig (bestemt dato og tid)',
+        hoursLabel: 'Gyldig i antall timer',
+        dateLabel: 'Utløper dato/tid',
+        adminLabel: 'Tillat endring av beskyttede master-/admin-plasser (1–2)',
+        adminWarn: 'Forsiktig: Plass 1–2 brukes ofte som master-/admin-kode på EasyFingerTouch.',
+        saveBtn: 'Lagre PIN på lås',
+        savingBtn: 'Sender til lås via Zigbee...',
+        checkHeading: 'Sjekk plass på fysisk lås',
+        checkSub: 'Leser status (getPINCode) direkte fra låsen over Zigbee.',
+        checkBtn: 'Les status',
+        checkingBtn: 'Leser...',
+        show: 'Vis',
+        hide: 'Skjul',
+        edit: 'Endre',
+        del: 'Slett',
+        permanent: 'Fast',
+        expires: 'Utløper',
+        pendingDel: 'Venter på sletting',
+        locked: 'Låst',
+        unlocked: 'Ulåst',
+        autoOn: 'Autolås PÅ',
+        autoOff: 'Autolås AV',
+        savedOk: 'PIN lagret på låsen!',
+        deletedOk: 'PIN slettet fra låsen.',
+        confirmDelete: 'Slette PIN på plass #',
+        occupied: 'Opptatt',
+        available: 'Ledig',
+      },
+      en: {
+        title: 'PIN Management',
+        subtitle: 'Manage user and guest PIN codes directly over Zigbee.',
+        lockLabel: 'Door Lock',
+        noLocks: 'No Onesti door lock paired yet.',
+        slotsHeading: 'Configured PIN Slots',
+        emptySlots: 'No PIN slots saved in the app yet.',
+        formHeading: 'Add or Update PIN',
+        slotLabelUser: 'Slot (3–50)',
+        slotLabelAll: 'Slot (1–50)',
+        nameLabel: 'User Name',
+        namePlaceholder: 'e.g. Guest',
+        pinLabel: 'PIN Code (4–8 digits)',
+        pinPlaceholder: '4–8 digits',
+        generate: 'Generate',
+        expiryLabel: 'Validity',
+        expNone: 'Permanent (no expiry)',
+        expHours: 'Temporary (hours)',
+        expDate: 'Temporary (specific date & time)',
+        hoursLabel: 'Valid for (hours)',
+        dateLabel: 'Expires at',
+        adminLabel: 'Allow modifying protected Master/Admin slots (1–2)',
+        adminWarn: 'Caution: Slots 1–2 are typically Master/Admin codes on EasyFingerTouch.',
+        saveBtn: 'Save PIN to Lock',
+        savingBtn: 'Sending over Zigbee...',
+        checkHeading: 'Check Physical Lock Slot',
+        checkSub: 'Reads slot status (getPINCode) directly from the lock over Zigbee.',
+        checkBtn: 'Read Status',
+        checkingBtn: 'Reading...',
+        show: 'Show',
+        hide: 'Hide',
+        edit: 'Edit',
+        del: 'Delete',
+        permanent: 'Permanent',
+        expires: 'Expires',
+        pendingDel: 'Pending deletion',
+        locked: 'Locked',
+        unlocked: 'Unlocked',
+        autoOn: 'Auto-relock ON',
+        autoOff: 'Auto-relock OFF',
+        savedOk: 'PIN saved to lock!',
+        deletedOk: 'PIN deleted from lock.',
+        confirmDelete: 'Delete PIN on slot #',
+        occupied: 'Occupied',
+        available: 'Available',
+      },
+    };
+
+    function t(key) {
+      return (I18N[state.lang] || I18N.en)[key] || key;
+    }
+
+    function applyTranslations() {
+      document.getElementById('t-title').textContent = t('title');
+      document.getElementById('t-subtitle').textContent = t('subtitle');
+      document.getElementById('t-lock-label').textContent = t('lockLabel');
+      document.getElementById('t-slots-heading').textContent = t('slotsHeading');
+      document.getElementById('t-form-heading').textContent = t('formHeading');
+      document.getElementById('t-name-label').textContent = t('nameLabel');
+      document.getElementById('user-name').placeholder = t('namePlaceholder');
+      document.getElementById('t-pin-label').textContent = t('pinLabel');
+      document.getElementById('pin-code').placeholder = t('pinPlaceholder');
+      document.getElementById('btn-generate').textContent = t('generate');
+      document.getElementById('t-expiry-label').textContent = t('expiryLabel');
+      document.getElementById('t-exp-none').textContent = t('expNone');
+      document.getElementById('t-exp-hours').textContent = t('expHours');
+      document.getElementById('t-exp-date').textContent = t('expDate');
+      document.getElementById('t-hours-label').textContent = t('hoursLabel');
+      document.getElementById('t-date-label').textContent = t('dateLabel');
+      document.getElementById('t-admin-label').textContent = t('adminLabel');
+      document.getElementById('admin-warn').textContent = t('adminWarn');
+      document.getElementById('btn-save').textContent = t('saveBtn');
+      document.getElementById('t-check-heading').textContent = t('checkHeading');
+      document.getElementById('t-check-sub').textContent = t('checkSub');
+      document.getElementById('btn-check-slot').textContent = t('checkBtn');
+      updateAdminUi();
+    }
+
+    function showToast(msg, kind) {
+      var el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'alert show ' + (kind || 'ok');
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      try {
+        return new Intl.DateTimeFormat(state.lang === 'no' ? 'nb-NO' : 'en-GB', {
+          timeZone: state.timezone || 'UTC',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(new Date(iso));
+      } catch (_) {
+        return iso;
+      }
+    }
+
+    function getSelectedLock() {
+      for (var i = 0; i < state.locks.length; i += 1) {
+        if (state.locks[i].id === state.selectedLockId) return state.locks[i];
+      }
+      return state.locks[0] || null;
+    }
+
+    function updateAdminUi() {
+      var allow = document.getElementById('allow-admin').checked;
+      var slotInput = document.getElementById('slot-id');
+      slotInput.min = allow ? '1' : '3';
+      if (!allow && Number(slotInput.value) < 3) slotInput.value = '3';
+      document.getElementById('t-slot-label').textContent = allow ? t('slotLabelAll') : t('slotLabelUser');
+      var warn = document.getElementById('admin-warn');
+      warn.className = allow ? 'alert warn show' : 'alert warn';
+    }
+
+    function renderLockHeader() {
+      var sel = document.getElementById('lock-select');
+      sel.innerHTML = '';
+      var badges = document.getElementById('lock-badges');
+      badges.innerHTML = '';
+
+      if (state.locks.length === 0) {
+        var opt = document.createElement('option');
+        opt.textContent = t('noLocks');
+        sel.appendChild(opt);
+        document.getElementById('btn-save').disabled = true;
+        document.getElementById('btn-check-slot').disabled = true;
+        return;
+      }
+
+      document.getElementById('btn-save').disabled = false;
+      document.getElementById('btn-check-slot').disabled = false;
+
+      state.locks.forEach(function (lock) {
+        var opt = document.createElement('option');
+        opt.value = lock.id;
+        opt.textContent = lock.name;
+        if (lock.id === state.selectedLockId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      var cur = getSelectedLock();
+      if (!cur) return;
+
+      var addBadge = function (text, cls) {
+        var b = document.createElement('span');
+        b.className = 'badge' + (cls ? ' ' + cls : '');
+        b.textContent = text;
+        badges.appendChild(b);
+      };
+
+      addBadge(cur.locked ? t('locked') : t('unlocked'), cur.locked ? 'ok' : 'warn');
+      if (cur.autoRelock !== null && cur.autoRelock !== undefined) {
+        addBadge(cur.autoRelock ? t('autoOn') : t('autoOff'), '');
+      }
+      if (typeof cur.battery === 'number') {
+        addBadge('Batteri: ' + cur.battery + '%', cur.battery <= 20 ? 'danger' : '');
+      }
+    }
+
+    function renderSlotList() {
+      var container = document.getElementById('slot-list');
+      container.innerHTML = '';
+      var cur = getSelectedLock();
+      var pins = cur && Array.isArray(cur.pins) ? cur.pins : [];
+
+      if (pins.length === 0) {
+        var empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = t('emptySlots');
+        container.appendChild(empty);
+        return;
+      }
+
+      pins.forEach(function (slot) {
+        var item = document.createElement('div');
+        item.className = 'slot-item';
+
+        var info = document.createElement('div');
+        info.className = 'slot-info';
+
+        var title = document.createElement('div');
+        title.className = 'slot-title';
+        title.textContent = '#' + slot.slotId + ' — ' + slot.name;
+        info.appendChild(title);
+
+        var meta = document.createElement('div');
+        meta.className = 'slot-meta';
+        var pinSpan = document.createElement('span');
+        pinSpan.className = 'pin-mask';
+        var revealed = Boolean(state.revealedSlots[slot.slotId]);
+        pinSpan.textContent = revealed ? slot.pin : slot.pinMasked;
+        meta.appendChild(pinSpan);
+
+        var expText = document.createElement('span');
+        if (slot.pendingDeletion) {
+          expText.textContent = ' · ' + t('pendingDel');
+        } else if (slot.expiresAt) {
+          expText.textContent = ' · ' + t('expires') + ': ' + formatDate(slot.expiresAt);
+        } else {
+          expText.textContent = ' · ' + t('permanent');
+        }
+        meta.appendChild(expText);
+        info.appendChild(meta);
+
+        var actions = document.createElement('div');
+        actions.className = 'slot-actions';
+
+        var btnToggle = document.createElement('button');
+        btnToggle.type = 'button';
+        btnToggle.className = 'btn btn-secondary btn-sm';
+        btnToggle.textContent = revealed ? t('hide') : t('show');
+        btnToggle.addEventListener('click', function () {
+          state.revealedSlots[slot.slotId] = !state.revealedSlots[slot.slotId];
+          renderSlotList();
+        });
+
+        var btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'btn btn-secondary btn-sm';
+        btnEdit.textContent = t('edit');
+        btnEdit.addEventListener('click', function () {
+          if (slot.slotId <= 2) {
+            document.getElementById('allow-admin').checked = true;
+            updateAdminUi();
+          }
+          document.getElementById('slot-id').value = String(slot.slotId);
+          document.getElementById('user-name').value = slot.name;
+          document.getElementById('pin-code').value = slot.pin || '';
+          document.getElementById('expiry-mode').value = 'none';
+          updateExpiryUi();
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        });
+
+        var btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.className = 'btn btn-danger btn-sm';
+        btnDel.textContent = t('del');
+        btnDel.addEventListener('click', function () {
+          handleDeleteSlot(slot);
+        });
+
+        actions.appendChild(btnToggle);
+        actions.appendChild(btnEdit);
+        actions.appendChild(btnDel);
+
+        item.appendChild(info);
+        item.appendChild(actions);
+        container.appendChild(item);
+      });
+    }
+
+    function updateExpiryUi() {
+      var mode = document.getElementById('expiry-mode').value;
+      document.getElementById('expiry-hours-wrap').style.display = mode === 'hours' ? 'block' : 'none';
+      document.getElementById('expiry-date-wrap').style.display = mode === 'datetime' ? 'block' : 'none';
+    }
+
+    function apiCall(method, url, body) {
+      return new Promise(function (resolve, reject) {
+        var cb = function (err, result) {
+          if (err) reject(err);
+          else resolve(result);
+        };
+        if (body !== undefined) {
+          state.homey.api(method, url, body, cb);
+        } else {
+          state.homey.api(method, url, cb);
+        }
+      });
+    }
+
+    function loadLocks() {
+      return apiCall('GET', '/locks')
+        .then(function (data) {
+          state.timezone = data.timezone || 'UTC';
+          state.locks = data.locks || [];
+          if (!state.selectedLockId && state.locks.length > 0) {
+            state.selectedLockId = state.locks[0].id;
+          }
+          renderLockHeader();
+          renderSlotList();
+        })
+        .catch(function (err) {
+          showToast(err.message || String(err), 'danger');
+        });
+    }
+
+    function handleSavePin() {
+      var cur = getSelectedLock();
+      if (!cur) return;
+
+      var slotId = Number(document.getElementById('slot-id').value);
+      var name = document.getElementById('user-name').value;
+      var pin = document.getElementById('pin-code').value.trim();
+      var allowAdminSlots = document.getElementById('allow-admin').checked;
+      var mode = document.getElementById('expiry-mode').value;
+
+      var expiresAt = null;
+      if (mode === 'hours') {
+        var hrs = Number(document.getElementById('expiry-hours').value);
+        if (!hrs || hrs < 1) {
+          showToast('Invalid hours value', 'danger');
+          return;
+        }
+        expiresAt = new Date(Date.now() + hrs * 3600 * 1000).toISOString();
+      } else if (mode === 'datetime') {
+        var dt = document.getElementById('expiry-datetime').value;
+        if (!dt) {
+          showToast('Select an expiry date/time', 'danger');
+          return;
+        }
+        expiresAt = new Date(dt).toISOString();
+      }
+
+      var btn = document.getElementById('btn-save');
+      btn.disabled = true;
+      btn.textContent = t('savingBtn');
+
+      apiCall('POST', '/locks/' + encodeURIComponent(cur.id) + '/pins', {
+        slotId: slotId,
+        pin: pin,
+        name: name,
+        expiresAt: expiresAt,
+        allowAdminSlots: allowAdminSlots,
+      })
+        .then(function (res) {
+          cur.pins = res.pins || [];
+          renderSlotList();
+          document.getElementById('pin-code').value = '';
+          showToast(t('savedOk'), 'ok');
+        })
+        .catch(function (err) {
+          showToast(err.message || String(err), 'danger');
+        })
+        .finally(function () {
+          btn.disabled = false;
+          btn.textContent = t('saveBtn');
+        });
+    }
+
+    function handleDeleteSlot(slot) {
+      var cur = getSelectedLock();
+      if (!cur) return;
+      var allowAdmin = slot.slotId <= 2;
+      if (!window.confirm(t('confirmDelete') + slot.slotId + ' (' + slot.name + ')?')) return;
+
+      var url = '/locks/' + encodeURIComponent(cur.id) + '/pins/' + slot.slotId
+        + (allowAdmin ? '?allowAdminSlots=true' : '');
+
+      apiCall('DELETE', url)
+        .then(function (res) {
+          cur.pins = res.pins || [];
+          delete state.revealedSlots[slot.slotId];
+          renderSlotList();
+          showToast(t('deletedOk'), 'ok');
+        })
+        .catch(function (err) {
+          showToast(err.message || String(err), 'danger');
+        });
+    }
+
+    function handleCheckSlot() {
+      var cur = getSelectedLock();
+      if (!cur) return;
+      var slotId = Number(document.getElementById('check-slot-id').value);
+      var btn = document.getElementById('btn-check-slot');
+      var resEl = document.getElementById('check-result');
+      btn.disabled = true;
+      btn.textContent = t('checkingBtn');
+
+      apiCall('POST', '/locks/' + encodeURIComponent(cur.id) + '/pins/' + slotId + '/read', {})
+        .then(function (res) {
+          resEl.textContent = '#' + res.slotId + ': '
+            + (res.occupied ? t('occupied') : t('available'))
+            + ' (' + res.userStatus + ', type=' + res.userType + ')';
+          resEl.className = 'alert show ' + (res.occupied ? 'ok' : 'warn');
+        })
+        .catch(function (err) {
+          resEl.textContent = err.message || String(err);
+          resEl.className = 'alert show danger';
+        })
+        .finally(function () {
+          btn.disabled = false;
+          btn.textContent = t('checkBtn');
+        });
+    }
+
+    function onHomeyReady(Homey) {
+      state.homey = Homey;
+
+      Homey.getLanguage(function (err, lang) {
+        if (!err && lang) {
+          var l = String(lang).toLowerCase();
+          state.lang = (l === 'no' || l === 'nb' || l === 'nn') ? 'no' : 'en';
+        }
+        applyTranslations();
+        loadLocks().finally(function () {
+          Homey.ready();
+        });
+      });
+
+      document.getElementById('lock-select').addEventListener('change', function (e) {
+        state.selectedLockId = e.target.value;
+        renderLockHeader();
+        renderSlotList();
+      });
+
+      document.getElementById('allow-admin').addEventListener('change', updateAdminUi);
+      document.getElementById('expiry-mode').addEventListener('change', updateExpiryUi);
+
+      document.querySelectorAll('.preset-h').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.getElementById('expiry-hours').value = btn.getAttribute('data-h');
+        });
+      });
+
+      document.getElementById('btn-generate').addEventListener('click', function () {
+        apiCall('GET', '/generate-pin?length=6')
+          .then(function (res) {
+            if (res && res.pin) document.getElementById('pin-code').value = res.pin;
+          })
+          .catch(function (err) {
+            showToast(err.message || String(err), 'danger');
+          });
+      });
+
+      document.getElementById('btn-save').addEventListener('click', handleSavePin);
+      document.getElementById('btn-check-slot').addEventListener('click', handleCheckSlot);
+    }
+  </script>
+</body>
+</html>

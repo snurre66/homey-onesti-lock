@@ -31,8 +31,20 @@
             "no": "Bruker-ID"
           },
           "example": {
-            "en": "1",
-            "no": "1"
+            "en": "3",
+            "no": "3"
+          }
+        },
+        {
+          "name": "userName",
+          "type": "string",
+          "title": {
+            "en": "User name",
+            "no": "Brukernavn"
+          },
+          "example": {
+            "en": "Guest",
+            "no": "Gjest"
           }
         },
         {
@@ -56,8 +68,8 @@
         "no": "Låsen svarte ikke eller feilet verifisering"
       },
       "hint": {
-        "en": "Triggers when a lock/unlock command fails Zigbee communication or readback verification even after retry (possible mechanical jam or Zigbee module hang).",
-        "no": "Utløses når en lås/lås opp-kommando feiler Zigbee-kommunikasjon eller tilbakelesing selv etter nytt forsøk (mulig klem eller Zigbee-heng)."
+        "en": "Triggers when a lock/unlock or PIN command fails Zigbee communication or readback verification even after retry (possible mechanical jam or Zigbee module hang).",
+        "no": "Utløses når en lås/lås opp- eller PIN-kommando feiler Zigbee-kommunikasjon eller tilbakelesing selv etter nytt forsøk (mulig klem eller Zigbee-heng)."
       },
       "tokens": [
         {
@@ -82,6 +94,43 @@
           "example": {
             "en": "Lock remained unlocked after retry",
             "no": "Låsen forble ulåst etter nytt forsøk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pin_expired",
+      "title": {
+        "en": "Temporary PIN expired and was deleted",
+        "no": "Midlertidig PIN utløp og ble slettet"
+      },
+      "hint": {
+        "en": "Triggers when a temporary guest PIN reaches its expiration time and is automatically removed from the lock.",
+        "no": "Utløses når en midlertidig gjeste-PIN når utløpstidspunktet og slettes automatisk fra låsen."
+      },
+      "tokens": [
+        {
+          "name": "slotId",
+          "type": "string",
+          "title": {
+            "en": "Slot ID",
+            "no": "Plass-ID"
+          },
+          "example": {
+            "en": "10",
+            "no": "10"
+          }
+        },
+        {
+          "name": "userName",
+          "type": "string",
+          "title": {
+            "en": "User name",
+            "no": "Brukernavn"
+          },
+          "example": {
+            "en": "Guest",
+            "no": "Gjest"
           }
         }
       ]
@@ -139,6 +188,161 @@
         "en": "Disables auto-relock first, waits for the Zigbee module to commit, unlocks if locked, and verifies past the 7s hardware timer that the door stays open.",
         "no": "Deaktiverer autolås først, venter til Zigbee-modulen har lagret, låser opp ved behov og verifiserer etter 7s-timeren at døren forblir åpen."
       }
+    },
+    {
+      "id": "set_pin",
+      "title": {
+        "en": "Set user PIN",
+        "no": "Angi bruker-PIN"
+      },
+      "titleFormatted": {
+        "en": "Set PIN on slot [[slot]] to [[pin]] ([[name]])",
+        "no": "Angi PIN på plass [[slot]] til [[pin]] ([[name]])"
+      },
+      "hint": {
+        "en": "Programs a 4–8 digit PIN on user slot 3–50 (master slots 1–2 are protected).",
+        "no": "Programmerer en 4–8 sifret PIN på brukerplass 3–50 (masterplass 1–2 er beskyttet)."
+      },
+      "args": [
+        {
+          "name": "slot",
+          "type": "number",
+          "title": {
+            "en": "Slot ID (3–50)",
+            "no": "Plass-ID (3–50)"
+          },
+          "placeholder": {
+            "en": "3-50",
+            "no": "3-50"
+          },
+          "min": 3,
+          "max": 50
+        },
+        {
+          "name": "pin",
+          "type": "text",
+          "title": {
+            "en": "PIN code",
+            "no": "PIN-kode"
+          },
+          "placeholder": {
+            "en": "4-8 digits",
+            "no": "4-8 siffer"
+          }
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "title": {
+            "en": "User name",
+            "no": "Brukernavn"
+          },
+          "placeholder": {
+            "en": "e.g. Guest",
+            "no": "f.eks. Gjest"
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_temporary_pin",
+      "title": {
+        "en": "Set temporary user PIN",
+        "no": "Angi midlertidig bruker-PIN"
+      },
+      "titleFormatted": {
+        "en": "Set temporary PIN on slot [[slot]] to [[pin]] ([[name]]) for [[hours]] hours",
+        "no": "Angi midlertidig PIN på plass [[slot]] til [[pin]] ([[name]]) i [[hours]] timer"
+      },
+      "hint": {
+        "en": "Programs a temporary 4–8 digit PIN on slot 3–50 that is automatically deleted after the chosen duration (survives Homey restarts).",
+        "no": "Programmerer en midlertidig 4–8 sifret PIN på plass 3–50 som slettes automatisk etter valgt tid (tåler Homey-omstart)."
+      },
+      "args": [
+        {
+          "name": "slot",
+          "type": "number",
+          "title": {
+            "en": "Slot ID (3–50)",
+            "no": "Plass-ID (3–50)"
+          },
+          "placeholder": {
+            "en": "3-50",
+            "no": "3-50"
+          },
+          "min": 3,
+          "max": 50
+        },
+        {
+          "name": "pin",
+          "type": "text",
+          "title": {
+            "en": "PIN code",
+            "no": "PIN-kode"
+          },
+          "placeholder": {
+            "en": "4-8 digits",
+            "no": "4-8 siffer"
+          }
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "title": {
+            "en": "User name",
+            "no": "Brukernavn"
+          },
+          "placeholder": {
+            "en": "e.g. Handyman",
+            "no": "f.eks. Håndverker"
+          }
+        },
+        {
+          "name": "hours",
+          "type": "number",
+          "title": {
+            "en": "Valid for (hours)",
+            "no": "Gyldig i (timer)"
+          },
+          "placeholder": {
+            "en": "24",
+            "no": "24"
+          },
+          "min": 1,
+          "max": 720
+        }
+      ]
+    },
+    {
+      "id": "delete_pin",
+      "title": {
+        "en": "Delete user PIN",
+        "no": "Slett bruker-PIN"
+      },
+      "titleFormatted": {
+        "en": "Delete PIN on slot [[slot]]",
+        "no": "Slett PIN på plass [[slot]]"
+      },
+      "hint": {
+        "en": "Deletes the PIN stored on user slot 3–50 from the lock.",
+        "no": "Sletter PIN-koden på brukerplass 3–50 fra låsen."
+      },
+      "args": [
+        {
+          "name": "slot",
+          "type": "number",
+          "title": {
+            "en": "Slot ID (3–50)",
+            "no": "Plass-ID (3–50)"
+          },
+          "placeholder": {
+            "en": "3-50",
+            "no": "3-50"
+          },
+          "min": 3,
+          "max": 50
+        }
+      ]
     }
   ]
 }
