@@ -22,8 +22,54 @@ const SOUND_VOLUME_FROM_ZCL = {
 
 const EMPTY_PIN = Buffer.alloc(0);
 const PIN_STORE_KEY = 'pin_slots';
+const BASIC_INFO_ATTRIBUTES = ['swBuildId', 'appVersion', 'dateCode', 'hwVersion', 'stackVersion'];
+const FIRMWARE_RETRY_COOLDOWN_MS = 5 * 60 * 1000;
 
 class EasyCodeTouchDevice extends ZigBeeDevice {
+  static _cleanZclString(val) {
+    if (typeof val !== 'string') return '';
+    return val.split('\u0000').join('').trim();
+  }
+
+  static _formatDateCode(rawDate) {
+    const cleaned = EasyCodeTouchDevice._cleanZclString(rawDate);
+    if (/^\d{8}$/.test(cleaned)) {
+      return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 6)}-${cleaned.slice(6, 8)}`;
+    }
+    return cleaned;
+  }
+
+  static formatDeviceInfo(attrs = {}) {
+    const swBuildId = EasyCodeTouchDevice._cleanZclString(attrs.swBuildId);
+    const dateCode = EasyCodeTouchDevice._formatDateCode(attrs.dateCode);
+    const appVersion = typeof attrs.appVersion === 'number' && Number.isFinite(attrs.appVersion)
+      ? `App v${attrs.appVersion}`
+      : '';
+
+    let firmwareVersion = null;
+    if (swBuildId) {
+      const extras = [appVersion, dateCode].filter(Boolean);
+      firmwareVersion = extras.length > 0 ? `${swBuildId} (${extras.join(', ')})` : swBuildId;
+    } else if (appVersion && dateCode) {
+      firmwareVersion = `${appVersion} (${dateCode})`;
+    } else if (appVersion) {
+      firmwareVersion = appVersion;
+    } else if (dateCode) {
+      firmwareVersion = dateCode;
+    }
+
+    const hwParts = [];
+    if (typeof attrs.hwVersion === 'number' && Number.isFinite(attrs.hwVersion)) {
+      hwParts.push(`HW ${attrs.hwVersion}`);
+    }
+    if (typeof attrs.stackVersion === 'number' && Number.isFinite(attrs.stackVersion)) {
+      hwParts.push(`Stack ${attrs.stackVersion}`);
+    }
+    const hardwareInfo = hwParts.length > 0 ? hwParts.join(' · ') : null;
+
+    return { firmwareVersion, hardwareInfo };
+  }
+
   async onNodeInit({ zclNode }) {
     this._zclNode = zclNode;
     this._queue = new CommandQueue();
@@ -31,18 +77,23 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     this._expiryInterval = null;
     this._bootExpiryTimer = null;
     this._processingExpiry = false;
+    this._firmwareFetching = false;
+    this._lastFirmwareAttemptMs = 0;
+    this._firmwareFetchNeeded = false;
     this._lastEventFingerprint = null;
     this._lastEventTime = 0;
 
     // Load persisted PIN slot metadata (masked codes, friendly names, expiry timestamps)
     this._pinSlots = this._loadPinSlotsFromStore();
 
-    // Locate endpoint carrying the DoorLock cluster (Onesti uses endpoint 11)
+    // Locate endpoints carrying the DoorLock, PowerConfiguration, and Basic clusters (Onesti uses endpoint 11)
     this._doorLockEndpointId = this._resolveEndpointId(zclNode, CLUSTER.DOOR_LOCK.NAME, 11);
     this._powerEndpointId = this._resolveEndpointId(zclNode, CLUSTER.POWER_CONFIGURATION.NAME, 11);
+    this._basicEndpointId = this._resolveEndpointId(zclNode, CLUSTER.BASIC.NAME, 11);
 
     this._doorLockCluster = zclNode.endpoints[this._doorLockEndpointId]?.clusters?.[CLUSTER.DOOR_LOCK.NAME];
     this._powerCluster = zclNode.endpoints[this._powerEndpointId]?.clusters?.[CLUSTER.POWER_CONFIGURATION.NAME];
+    this._basicCluster = zclNode.endpoints[this._basicEndpointId]?.clusters?.[CLUSTER.BASIC.NAME];
 
     if (!this._doorLockCluster) {
       this.error('DoorLock cluster not found on Zigbee node');
@@ -68,6 +119,10 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     // never on routine app restarts/updates, to prevent hanging the Onesti Zigbee module.
     if (this.isFirstInit()) {
       await this._configureInitialReporting();
+    } else if (!this._hasCachedFirmwareInfo() && this._basicCluster) {
+      // Populate firmware info once for already-paired devices upgrading from an older version
+      this._firmwareFetchNeeded = true;
+      this._scheduleDeviceInfoRead();
     }
 
     // Start optional user-configured fallback poll (disabled by default: 0 min)
@@ -77,6 +132,77 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     this._startPinExpiryScheduler();
 
     this.log(`EasyCodeTouch initialized on endpoint ${this._doorLockEndpointId} (firstInit=${this.isFirstInit()})`);
+  }
+
+  onEndDeviceAnnounce() {
+    if (typeof super.onEndDeviceAnnounce === 'function') {
+      super.onEndDeviceAnnounce();
+    }
+    if (this._firmwareFetchNeeded && !this._hasCachedFirmwareInfo()) {
+      this._scheduleDeviceInfoRead();
+    }
+  }
+
+  _hasCachedFirmwareInfo() {
+    const fw = this.getSetting('firmware_version');
+    return typeof fw === 'string' && fw.trim() !== '' && fw.trim() !== '—';
+  }
+
+  _scheduleDeviceInfoRead() {
+    if (!this._basicCluster || this._firmwareFetching || this._hasCachedFirmwareInfo()) return;
+    const now = Date.now();
+    if (now - this._lastFirmwareAttemptMs < FIRMWARE_RETRY_COOLDOWN_MS) return;
+
+    this._readAndStoreDeviceInfo({ queued: true }).catch(() => {});
+  }
+
+  async _readAndStoreDeviceInfo({ queued = true } = {}) {
+    if (!this._basicCluster || this._firmwareFetching) return false;
+    this._firmwareFetching = true;
+    this._lastFirmwareAttemptMs = Date.now();
+
+    const doRead = async () => {
+      let attrs;
+      try {
+        attrs = await this._basicCluster.readAttributes(BASIC_INFO_ATTRIBUTES);
+      } catch (err) {
+        if (/unsupported/i.test(String(err?.message || err))) {
+          attrs = await this._basicCluster.readAttributes(['appVersion', 'dateCode', 'hwVersion', 'stackVersion']);
+        } else {
+          throw err;
+        }
+      }
+
+      const { firmwareVersion, hardwareInfo } = EasyCodeTouchDevice.formatDeviceInfo(attrs || {});
+      const patch = {};
+      if (firmwareVersion && this.getSetting('firmware_version') !== firmwareVersion) {
+        patch.firmware_version = firmwareVersion;
+      }
+      if (hardwareInfo && this.getSetting('hardware_info') !== hardwareInfo) {
+        patch.hardware_info = hardwareInfo;
+      }
+
+      if (Object.keys(patch).length > 0) {
+        await this.setSettings(patch);
+        this.log(`Device info updated: firmware=${patch.firmware_version || this.getSetting('firmware_version')}, hw=${patch.hardware_info || this.getSetting('hardware_info')}`);
+      }
+
+      if (firmwareVersion) {
+        this._firmwareFetchNeeded = false;
+        return true;
+      }
+      return false;
+    };
+
+    try {
+      return queued && this._queue ? await this._queue.enqueue(doRead) : await doRead();
+    } catch (err) {
+      this._firmwareFetchNeeded = !this._hasCachedFirmwareInfo();
+      this.log('Device firmware info read deferred (non-fatal):', err?.message || err);
+      return false;
+    } finally {
+      this._firmwareFetching = false;
+    }
   }
 
   _loadPinSlotsFromStore() {
@@ -262,6 +388,10 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
         this.error('Initial battery read failed (non-fatal):', err);
       }
     }
+
+    if (this._basicCluster) {
+      await this._readAndStoreDeviceInfo({ queued: false });
+    }
   }
 
   async _handleLockStateReport(rawState) {
@@ -276,6 +406,10 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
     if (this.getCapabilityValue('locked') !== locked) {
       await this.setCapabilityValue('locked', locked);
       this.log(`lockState reported -> locked=${locked} (raw=${rawState})`);
+    }
+
+    if (this._firmwareFetchNeeded && !this._hasCachedFirmwareInfo()) {
+      this._scheduleDeviceInfoRead();
     }
   }
 
@@ -333,6 +467,10 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
       userName,
       reason: evt.reason,
     });
+
+    if (this._firmwareFetchNeeded && !this._hasCachedFirmwareInfo()) {
+      this._scheduleDeviceInfoRead();
+    }
   }
 
   async _trackDiscoveredUser(evt) {

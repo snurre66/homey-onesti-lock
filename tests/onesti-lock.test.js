@@ -174,12 +174,25 @@ function createMockedDevice({ isFirstInit = false, settings = {} } = {}) {
   const powerCfg = new EventEmitter();
   powerCfg.readAttributes = async () => ({ batteryPercentageRemaining: 85 });
 
+  const basic = new EventEmitter();
+  basic.readAttributes = async (attrs) => {
+    calls.push({ op: 'basicReadAttributes', attrs });
+    return {
+      swBuildId: '',
+      appVersion: 9,
+      dateCode: '20221114',
+      hwVersion: 11,
+      stackVersion: 10,
+    };
+  };
+
   const zclNode = {
     endpoints: {
       11: {
         clusters: {
           doorLock,
           powerConfiguration: powerCfg,
+          basic,
         },
       },
     },
@@ -200,6 +213,8 @@ function createMockedDevice({ isFirstInit = false, settings = {} } = {}) {
     verify_delay_seconds: 0.01,
     day_mode_check_seconds: 0.01,
     fallback_poll_minutes: 0,
+    firmware_version: 'App v9 (2022-11-14)',
+    hardware_info: 'HW 11 · Stack 10',
     ...settings,
   };
 
@@ -258,7 +273,9 @@ function createMockedDevice({ isFirstInit = false, settings = {} } = {}) {
     },
   };
 
-  return { dev, zclNode, doorLock, powerCfg, calls, capValues, events, store };
+  return {
+    dev, zclNode, doorLock, powerCfg, basic, calls, capValues, deviceSettings, events, store,
+  };
 }
 
 test('onNodeInit runs configureAttributeReporting ONLY on isFirstInit()', async () => {
@@ -459,4 +476,96 @@ test('auto-discovers active lock slots on use, supports local-only naming, and l
   assert.equal(ctx.dev.getPinSlots().length, 0);
 
   await ctx.dev.onUninit();
+});
+
+test('formatDeviceInfo formats Onesti Basic cluster attributes with and without swBuildId', () => {
+  const EasyCodeTouchDevice = require('../drivers/easycodetouch/device');
+
+  // Typical Onesti module where swBuildId is blank
+  assert.deepEqual(
+    EasyCodeTouchDevice.formatDeviceInfo({
+      swBuildId: '',
+      appVersion: 9,
+      dateCode: '20221114',
+      hwVersion: 11,
+      stackVersion: 10,
+    }),
+    {
+      firmwareVersion: 'App v9 (2022-11-14)',
+      hardwareInfo: 'HW 11 · Stack 10',
+    },
+  );
+
+  // Module with populated swBuildId (including trailing null bytes)
+  assert.deepEqual(
+    EasyCodeTouchDevice.formatDeviceInfo({
+      swBuildId: '2.4.1\u0000',
+      appVersion: 9,
+      dateCode: '20221114',
+      hwVersion: 11,
+    }),
+    {
+      firmwareVersion: '2.4.1 (App v9, 2022-11-14)',
+      hardwareInfo: 'HW 11',
+    },
+  );
+
+  // Empty attributes
+  assert.deepEqual(EasyCodeTouchDevice.formatDeviceInfo({}), {
+    firmwareVersion: null,
+    hardwareInfo: null,
+  });
+});
+
+test('firmware info reads once when missing, skips when cached, and retries on wake-up after failure', async () => {
+  // 1. Cached on restart -> zero Basic cluster reads
+  const cached = createMockedDevice({ isFirstInit: false });
+  await cached.dev.onNodeInit({ zclNode: cached.zclNode });
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(cached.calls.filter((c) => c.op === 'basicReadAttributes').length, 0);
+  await cached.dev.onUninit();
+
+  // 2. Missing ("—") on upgrade -> reads once and populates Device Info settings
+  const upgrade = createMockedDevice({
+    isFirstInit: false,
+    settings: { firmware_version: '—', hardware_info: '—' },
+  });
+  await upgrade.dev.onNodeInit({ zclNode: upgrade.zclNode });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(upgrade.calls.filter((c) => c.op === 'basicReadAttributes').length, 1);
+  assert.equal(upgrade.deviceSettings.firmware_version, 'App v9 (2022-11-14)');
+  assert.equal(upgrade.deviceSettings.hardware_info, 'HW 11 · Stack 10');
+  await upgrade.dev.onUninit();
+
+  // 3. Sleepy failure on boot -> retries on onEndDeviceAnnounce once cooldown elapses
+  const sleepy = createMockedDevice({
+    isFirstInit: false,
+    settings: { firmware_version: '—', hardware_info: '—' },
+  });
+  let attempt = 0;
+  sleepy.basic.readAttributes = async (attrs) => {
+    sleepy.calls.push({ op: 'basicReadAttributes', attrs });
+    attempt += 1;
+    if (attempt === 1) throw new Error('Zigbee timeout');
+    return {
+      swBuildId: '', appVersion: 9, dateCode: '20221114', hwVersion: 11, stackVersion: 10,
+    };
+  };
+  await sleepy.dev.onNodeInit({ zclNode: sleepy.zclNode });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sleepy.deviceSettings.firmware_version, '—');
+
+  // Simulate cooldown elapsed and device waking up
+  sleepy.dev._lastFirmwareAttemptMs = 0;
+  sleepy.dev.onEndDeviceAnnounce();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sleepy.deviceSettings.firmware_version, 'App v9 (2022-11-14)');
+  assert.equal(sleepy.calls.filter((c) => c.op === 'basicReadAttributes').length, 2);
+
+  // Subsequent announces do NOT re-read once cached
+  sleepy.dev._lastFirmwareAttemptMs = 0;
+  sleepy.dev.onEndDeviceAnnounce();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(sleepy.calls.filter((c) => c.op === 'basicReadAttributes').length, 2);
+  await sleepy.dev.onUninit();
 });

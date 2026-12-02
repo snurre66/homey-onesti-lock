@@ -170,6 +170,33 @@
           "max": 1440
         }
       ]
+    },
+    {
+      "type": "group",
+      "label": {
+        "en": "Device Information",
+        "no": "Enhetsinformasjon"
+      },
+      "children": [
+        {
+          "id": "firmware_version",
+          "type": "label",
+          "label": {
+            "en": "Firmware version",
+            "no": "Fastvareversjon"
+          },
+          "value": "—"
+        },
+        {
+          "id": "hardware_info",
+          "type": "label",
+          "label": {
+            "en": "Hardware / Zigbee stack",
+            "no": "Maskinvare / Zigbee-stack"
+          },
+          "value": "—"
+        }
+      ]
     }
   ]
 }
