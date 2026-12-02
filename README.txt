@@ -11,3 +11,4 @@ Key features:
 - Complete device capabilities: Locked state, first-class Auto-Relock toggle, accurate 0-100% battery level, configurable low-battery alarm, and a human-readable Last Action tile.
 - Atomic Flow actions: "Lock and enable auto-relock (verified)" and "Unlock and disable auto-relock (day mode)" verified past the lock's 7-second hardware timer.
 - Interactive PIN Manager (App Settings) and Flow cards: Manage named user PINs (slots 3-50), protect Master/Admin slots 1-2, auto-discover active pre-existing slots as they are used on the door, assign local-only names, generate random PINs, and create reboot-safe temporary guest PINs with automatic expiration and deletion.
+- Device Information in Device Settings: Displays the lock module's firmware version and hardware/Zigbee stack. Connect Modules running 4.7.98 or newer can be updated via Bluetooth using the nRF DFU mobile app (http://qr.nimly.io/zkqrvx4) within 4 minutes of reinserting the batteries.

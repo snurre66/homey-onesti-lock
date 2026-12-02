@@ -11,3 +11,4 @@ Hovedfunksjoner:
 - Komplette enhetsfunksjoner: Låsestatus, egen Autolås-bryter, nøyaktig 0-100 % batterinivå, konfigurerbar batterialarm og lesbar siste-hendelse-flis.
 - Atomiske Flow-handlinger: «Lås og aktiver autolås (verifisert)» og «Lås opp og deaktiver autolås (dagmodus)» som verifiseres forbi låsens 7-sekunders autolås-timer.
 - Interaktiv PIN-administrasjon (App-innstillinger) og Flow-kort: Administrer navngitte bruker-PIN-koder (plass 3-50), beskytt masterplass 1-2, oppdag eksisterende aktive plasser automatisk ved bruk på døren, gi lokale brukernavn, generer tilfeldige koder og opprett omstartssikre midlertidige gjeste-PIN-koder med automatisk utløp og sletting.
+- Enhetsinformasjon i enhetsinnstillinger: Viser låsmodulens fastvareversjon og maskinvare/Zigbee-stack. Connect-moduler med versjon 4.7.98 eller nyere kan oppdateres via Bluetooth med mobilappen nRF DFU (http://qr.nimly.io/zkqrvx4) innen 4 minutter etter at batteriene settes inn på nytt.

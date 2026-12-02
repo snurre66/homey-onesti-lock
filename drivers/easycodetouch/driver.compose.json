@@ -185,6 +185,10 @@
             "en": "Firmware version",
             "no": "Fastvareversjon"
           },
+          "hint": {
+            "en": "Nimly Connect Modules running 4.7.98 or newer can be updated via Bluetooth using the nRF DFU mobile app (http://qr.nimly.io/zkqrvx4) within 4 minutes of reinserting the batteries. Older modules cannot be updated via nRF DFU — contact Nimly/EasyAccess support.",
+            "no": "Nimly Connect-moduler med versjon 4.7.98 eller nyere kan oppdateres via Bluetooth med mobilappen nRF DFU (http://qr.nimly.io/zkqrvx4) innen 4 minutter etter at batteriene settes inn på nytt. Eldre moduler kan ikke oppdateres via nRF DFU — kontakt Nimly/EasyAccess-support."
+          },
           "value": "—"
         },
         {

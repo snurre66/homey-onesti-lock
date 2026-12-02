@@ -29,6 +29,10 @@ This app was built specifically to fix real-world Zigbee reliability issues enco
   - **Master/Admin slot protection:** Slots `1–2` are protected by default for Zigbee writes/deletes (user slots `3–50` in Flow cards, explicit opt-in checkbox required in UI for `1–2`).
   - **Temporary guest PINs:** Optional expiry time (hours or date/time) with reboot-safe automatic `clearPINCode` deletion and `pin_expired` trigger.
 
+## Firmware Version & Updates
+- Your lock's **Firmware version** (`swBuildId` or `App v<N> (YYYY-MM-DD)`) and **Hardware / Zigbee stack** are read once from Zigbee's Basic cluster (`0x0000`) and displayed under **Device Settings → Device Information**.
+- Nimly/Onesti Connect Modules are updated over **Bluetooth (BLE)** rather than Zigbee: modules running **`4.7.98` or newer** can be updated with the **nRF DFU** mobile app (`http://qr.nimly.io/zkqrvx4`) within 4 minutes of reinserting the batteries. Older modules (such as `App v1` / pre-`4.7.98`) cannot be updated via nRF DFU — contact Nimly/EasyAccess support if needed.
+
 ## Development Commands
 
 ```powershell
