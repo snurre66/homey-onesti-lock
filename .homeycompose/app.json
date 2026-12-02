@@ -13,11 +13,40 @@
     "no": "Pålitelig Zigbee-styring og PIN-administrasjon for Onesti / EasyAccess EasyFingerTouch og EasyCodeTouch smarte dørlåser med verifisert låsing og kommandokø."
   },
   "category": ["security"],
+  "tags": {
+    "en": [
+      "onesti",
+      "easyaccess",
+      "nimly",
+      "easyfingertouch",
+      "easycodetouch",
+      "lock",
+      "door lock",
+      "zigbee",
+      "pin"
+    ],
+    "no": [
+      "onesti",
+      "easyaccess",
+      "nimly",
+      "easyfingertouch",
+      "easycodetouch",
+      "lås",
+      "dørlås",
+      "zigbee",
+      "pin"
+    ]
+  },
   "brandColor": "#1E3A5F",
   "author": {
     "name": "snurre66",
     "email": "48808867+snurre66@users.noreply.github.com"
   },
+  "source": "https://github.com/snurre66/homey-onesti-lock",
+  "bugs": {
+    "url": "https://github.com/snurre66/homey-onesti-lock/issues"
+  },
+  "support": "https://github.com/snurre66/homey-onesti-lock/issues",
   "permissions": [],
   "api": {
     "getLocks": {

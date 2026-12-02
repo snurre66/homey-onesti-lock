@@ -1,0 +1,6 @@
+{
+  "1.1.1": {
+    "en": "Initial Homey App Store release for Onesti / EasyAccess EasyFingerTouch and EasyCodeTouch Zigbee door locks. Includes verified locking with readback and retry, FIFO command queuing, atomic Day Mode and Night Lock Flow actions, first-class auto-relock toggle and battery alarm capabilities, interactive PIN Manager in App Settings with slot auto-discovery, local-only user naming, master slot protection, and reboot-safe temporary guest PINs.",
+    "no": "Første utgivelse i Homey App Store for Onesti / EasyAccess EasyFingerTouch og EasyCodeTouch Zigbee-dørlåser. Inkluderer verifisert låsing med tilbakelesing og nytt forsøk, FIFO-kommandokø, atomiske Flow-handlinger for dagmodus og nattlåsing, egen autolås-bryter og batterialarm, interaktiv PIN-administrasjon i app-innstillinger med automatisk oppdagelse av aktive plasser, lokale brukernavn, beskyttelse av masterplasser og omstartssikre midlertidige gjeste-PIN-koder."
+  }
+}
