@@ -1,4 +1,8 @@
 {
+  "1.1.4": {
+    "en": "Added post-lock retry for auto-relock inside 'Lock and enable auto-relock (verified)' when the initial Zigbee attribute write times out, and fixed 'last_lock_action' formatting so self-initiated unlocks display 'Unlocked (Automatic)' instead of 'Unlocked (Auto-relock)'.",
+    "no": "Lagt til nytt forsøk på autolås etter låsing i «Lås og aktiver autolås (verifisert)» dersom første Zigbee-skriving får tidsavbrudd, og rettet formatering av «Siste hendelse» slik at automatisk opplåsing vises som «Ulåst (Automatisk)» i stedet for «Ulåst (Autolås)»."
+  },
   "1.1.3": {
     "en": "Added firmware update instructions hint under Device Settings → Firmware version and in App Store README (nRF DFU over Bluetooth for Nimly Connect Modules running 4.7.98+).",
     "no": "Lagt til veiledning for fastvareoppdatering under Enhetsinnstillinger → Fastvareversjon og i App Store-beskrivelsen (nRF DFU over Bluetooth for Nimly Connect-moduler med 4.7.98+)."

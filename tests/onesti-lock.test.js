@@ -133,6 +133,18 @@ test('OnestiEventParser formats concise Norwegian and English action summaries',
     OnestiEventParser.formatActionSummary({ source: 'zigbee', reason: 'lock', userId: '0' }, false),
     'Locked (Zigbee)',
   );
+  assert.equal(
+    OnestiEventParser.formatActionSummary({ source: 'self', reason: 'lock', userId: '0' }, true),
+    'Låst (Autolås)',
+  );
+  assert.equal(
+    OnestiEventParser.formatActionSummary({ source: 'self', reason: 'unlock', userId: '0' }, true),
+    'Ulåst (Automatisk)',
+  );
+  assert.equal(
+    OnestiEventParser.formatActionSummary({ source: 'self', reason: 'unlock', userId: '0' }, false),
+    'Unlocked (Automatic)',
+  );
 });
 
 /**
@@ -304,6 +316,28 @@ test('lockWithAutoRelock retries once when first readback is unlocked, then succ
   await ctx.dev.lockWithAutoRelock();
 
   assert.equal(reads, 2);
+  assert.equal(ctx.capValues.locked, true);
+  assert.equal(ctx.capValues.auto_relock, true);
+  assert.equal(ctx.events.unresponsiveEvents.length, 0);
+  await ctx.dev.onUninit();
+});
+
+test('lockWithAutoRelock retries auto_relock once after locking when initial auto_relock write times out', async () => {
+  const ctx = createMockedDevice({ isFirstInit: false });
+  let writeAttempts = 0;
+  ctx.doorLock.writeAttributes = async (attrs) => {
+    ctx.calls.push({ op: 'writeAttributes', attrs });
+    writeAttempts += 1;
+    if (writeAttempts === 1) {
+      throw new Error('Zigbee timeout');
+    }
+  };
+  ctx.doorLock.readAttributes = async () => ({ lockState: 'locked' });
+
+  await ctx.dev.onNodeInit({ zclNode: ctx.zclNode });
+  await ctx.dev.lockWithAutoRelock();
+
+  assert.equal(writeAttempts, 2);
   assert.equal(ctx.capValues.locked, true);
   assert.equal(ctx.capValues.auto_relock, true);
   assert.equal(ctx.events.unresponsiveEvents.length, 0);

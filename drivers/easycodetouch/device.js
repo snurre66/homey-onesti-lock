@@ -757,14 +757,18 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
       const spacingMs = this._getNumberSetting('command_spacing_seconds', 6) * 1000;
       const verifyMs = this._getNumberSetting('verify_delay_seconds', 4) * 1000;
       let lastError = null;
+      let autoRelockConfirmed = false;
 
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
-          try {
-            await this._writeAutoRelockRaw(true);
-          } catch (arErr) {
-            // Never skip locking if auto_relock write glitches; log and proceed to lock
-            this.error(`auto_relock(true) failed on attempt ${attempt}, continuing to lock:`, arErr.message || arErr);
+          if (!autoRelockConfirmed) {
+            try {
+              await this._writeAutoRelockRaw(true);
+              autoRelockConfirmed = true;
+            } catch (arErr) {
+              // Never skip locking if auto_relock write glitches; log and proceed to lock
+              this.error(`auto_relock(true) failed on attempt ${attempt}, continuing to lock:`, arErr.message || arErr);
+            }
           }
 
           await this._queue.sleep(spacingMs);
@@ -775,7 +779,17 @@ class EasyCodeTouchDevice extends ZigBeeDevice {
           await this._handleLockStateReport(actualLocked ? 'locked' : 'unlocked');
 
           if (actualLocked === true) {
-            this.log(`lock_with_auto_relock verified on attempt ${attempt}`);
+            if (!autoRelockConfirmed) {
+              try {
+                await this._queue.sleep(spacingMs);
+                await this._writeAutoRelockRaw(true);
+                autoRelockConfirmed = true;
+                this.log('auto_relock(true) succeeded on post-lock retry');
+              } catch (postArErr) {
+                this.error('auto_relock(true) post-lock retry failed (door is verified locked):', postArErr.message || postArErr);
+              }
+            }
+            this.log(`lock_with_auto_relock verified on attempt ${attempt} (auto_relock=${autoRelockConfirmed})`);
             return;
           }
 
